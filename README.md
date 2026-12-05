@@ -7,5 +7,5 @@ winget install --id GitHub.cli
 gh auth login
 
 git add .
-git commit -m "pesan komit Anda"
+git commit -m "revisi kedua"
 git push
