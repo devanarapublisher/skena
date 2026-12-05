@@ -382,7 +382,7 @@
               </div>
             </div>
 
-            <!-- Banner Peringatan C/D/E -->
+            <!-- Banner Peringatan C+/C/D/E -->
             <button
               type="button"
               id="attentionBannerBtn"
@@ -577,8 +577,8 @@
                   Perlu Perhatian &amp; Kalkulator Dampak Ulang
                 </h2>
                 <p class="text-xs text-slate-500">
-                  Centang 1 atau beberapa mata kuliah C/D/E yang diulang, lalu
-                  pilih target nilainya
+                  Centang 1 atau beberapa mata kuliah C+/C/D/E yang diulang,
+                  lalu pilih target nilainya
                 </p>
               </div>
               <span
@@ -860,8 +860,8 @@
                   class="px-3 py-1.5 rounded-xl bg-sageCanvas border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
                 >
                   <option value="all">Semua Nilai</option>
-                  <option value="low">Hanya C / D / E</option>
-                  <option value="high">Hanya A+ / A</option>
+                  <option value="low">Hanya C+ / C / D / E</option>
+                  <option value="high">Hanya A+ / A / A-</option>
                 </select>
               </div>
             </div>
@@ -1011,7 +1011,7 @@
               <input
                 id="inpCode"
                 type="text"
-                placeholder="IF101"
+                placeholder="TI113001"
                 class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs"
               />
             </div>
@@ -1032,16 +1032,14 @@
               <label class="block text-[11px] font-bold text-slate-600 mb-1"
                 >SKS</label
               >
-              <select
+              <input
                 id="inpSks"
+                type="number"
+                min="1"
+                max="24"
+                value="3"
                 class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums"
-              >
-                <option value="1">1 SKS</option>
-                <option value="2">2 SKS</option>
-                <option value="3" selected>3 SKS</option>
-                <option value="4">4 SKS</option>
-                <option value="6">6 SKS</option>
-              </select>
+              />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1"
@@ -1052,9 +1050,12 @@
                 class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold"
               >
                 <option value="A+">A+ (4.0)</option>
-                <option value="A">A (3.7)</option>
+                <option value="A">A (4.0)</option>
+                <option value="A-">A- (3.7)</option>
                 <option value="B+">B+ (3.3)</option>
                 <option value="B" selected>B (3.0)</option>
+                <option value="B-">B- (2.7)</option>
+                <option value="C+">C+ (2.3)</option>
                 <option value="C">C (2.0)</option>
                 <option value="D">D (1.0)</option>
                 <option value="E">E (0.0)</option>
@@ -1101,7 +1102,7 @@
               <label
                 for="pdfDefaultSem"
                 class="text-[11px] font-bold text-slate-600"
-                >Default Semester jika tidak terdeteksi:</label
+                >Default Semester:</label
               >
               <input
                 id="pdfDefaultSem"
@@ -1135,12 +1136,12 @@
             </div>
             <div
               id="pdfPreviewList"
-              class="max-h-44 overflow-y-auto space-y-1.5 text-xs"
+              class="max-h-48 overflow-y-auto space-y-1.5 text-xs"
             ></div>
             <button
               type="button"
               onclick="saveParsedPdfCourses()"
-              class="flutter-tap w-full py-2 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold cursor-pointer"
+              class="flutter-tap w-full py-2.5 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold cursor-pointer"
             >
               Simpan Hasil PDF ke Transkrip
             </button>
@@ -1155,13 +1156,13 @@
               ><br />
               Contoh:
               <code class="bg-slate-100 px-1.5 py-0.5 rounded"
-                >1, MK101, Algoritma, 3, A</code
+                >1, TI113001, Algoritma, 3, B+</code
               >
             </p>
             <textarea
               id="importText"
               rows="3"
-              placeholder="1, MK101, Algoritma, 3, A&#10;1, MK102, Basis Data, 3, B+"
+              placeholder="1, TI113001, Algoritma dan Pemrograman, 3, B+&#10;1, TI113002, Matematika Dasar, 3, A-"
               class="w-full rounded-2xl border border-slate-200 p-3 text-xs font-mono"
             ></textarea>
             <button
