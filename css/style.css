@@ -1,0 +1,76 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  background-color: #f6f9f7;
+  color: #15241b;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: "Inter", sans-serif;
+}
+
+.hero-emerald-grad {
+  background:
+    radial-gradient(
+      120% 100% at 96% 8%,
+      rgba(134, 239, 172, 0.25) 0%,
+      rgba(34, 139, 83, 0.08) 45%,
+      transparent 72%
+    ),
+    linear-gradient(135deg, #134e2e 0%, #1b6b40 58%, #279258 100%);
+}
+
+.soft-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(19, 78, 46, 0.09);
+  box-shadow: 0 8px 24px -14px rgba(19, 78, 46, 0.14);
+}
+
+.flutter-tap {
+  transition:
+    transform 0.14s cubic-bezier(0.2, 0, 0, 1),
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.flutter-tap:active {
+  transform: scale(0.975);
+}
+
+@keyframes toastPop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast-pop {
+  animation: toastPop 0.22s cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@keyframes sheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheet-anim {
+  animation: sheetUp 0.24s cubic-bezier(0.2, 0, 0, 1) forwards;
+}

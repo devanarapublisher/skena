@@ -1,0 +1,1396 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StudiKHS — Workspace Akademik &amp; Simulator IPK</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- PDF.js untuk baca transkrip PDF di browser -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Supabase JS v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css" />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', "Inter", "sans-serif"],
+              mono: ["Inter", "monospace"],
+            },
+            colors: {
+              sageCanvas: "#F6F9F7",
+              sageSoft: "#EAF3EC",
+              emeraldDark: "#134E2E",
+              emeraldLeaf: "#228B53",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body
+    class="min-h-screen flex flex-col lg:flex-row bg-sageCanvas text-slate-900"
+  >
+    <!-- Wadah Toast -->
+    <div
+      id="toastContainer"
+      class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"
+    ></div>
+
+    <!-- SIDEBAR DESKTOP -->
+    <aside
+      class="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between bg-white border-r border-emerald-950/10 p-5 sticky top-0 h-screen"
+    >
+      <div class="space-y-6">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div
+              class="w-9 h-9 rounded-2xl bg-emeraldDark text-white flex items-center justify-center font-extrabold text-sm"
+            >
+              SK
+            </div>
+            <div>
+              <p class="text-sm font-extrabold text-slate-900 leading-none">
+                StudiKHS
+              </p>
+              <span class="text-[11px] font-semibold text-emerald-700"
+                >Cloud Tracker</span
+              >
+            </div>
+          </div>
+          <span
+            id="sideSemBadge"
+            class="px-2 py-0.5 rounded-lg bg-sageSoft text-emerald-950 text-[11px] font-extrabold tabular-nums"
+            >Sem. 1</span
+          >
+        </div>
+
+        <nav class="space-y-1.5" aria-label="Navigasi Desktop">
+          <button
+            type="button"
+            data-nav="home"
+            onclick="switchPage('home')"
+            class="nav-btn flutter-tap w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold cursor-pointer"
+          >
+            <i data-lucide="home" class="w-4 h-4"></i>
+            <span>Beranda</span>
+          </button>
+          <button
+            type="button"
+            data-nav="attention"
+            onclick="switchPage('attention')"
+            class="nav-btn flutter-tap w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-bold cursor-pointer"
+          >
+            <span class="flex items-center gap-3">
+              <i data-lucide="alert-circle" class="w-4 h-4"></i>
+              <span>Perlu Perhatian</span>
+            </span>
+            <span
+              id="sideAlertCount"
+              class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold tabular-nums"
+              >0</span
+            >
+          </button>
+          <button
+            type="button"
+            data-nav="target"
+            onclick="switchPage('target')"
+            class="nav-btn flutter-tap w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold cursor-pointer"
+          >
+            <i data-lucide="target" class="w-4 h-4"></i>
+            <span>Simulator Target</span>
+          </button>
+          <button
+            type="button"
+            data-nav="transcript"
+            onclick="switchPage('transcript')"
+            class="nav-btn flutter-tap w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-bold cursor-pointer"
+          >
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+            <span>Transkrip &amp; Refleksi</span>
+          </button>
+        </nav>
+
+        <div
+          class="p-3.5 rounded-2xl bg-sageSoft/75 border border-emerald-900/10 space-y-2.5"
+        >
+          <div
+            class="flex items-center justify-between text-[11px] font-extrabold"
+          >
+            <span class="text-slate-700">Paket Akun</span>
+            <span
+              id="sidePlanBadge"
+              class="px-2 py-0.5 rounded-full bg-white text-emerald-900"
+              >Gratis</span
+            >
+          </div>
+          <p
+            id="sidePlanDesc"
+            class="text-[11px] text-slate-600 leading-relaxed"
+          >
+            Tersinkronisasi otomatis ke cloud. Buka Pro untuk ekspor &amp;
+            sinkronisasi multi-perangkat.
+          </p>
+          <button
+            type="button"
+            onclick="openProModal()"
+            class="flutter-tap w-full py-2 px-3 rounded-xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span id="sideProBtnLabel">Buka Pro (Bayar Lunas)</span>
+          </button>
+        </div>
+      </div>
+
+      <div
+        class="pt-4 border-t border-slate-100 flex items-center justify-between gap-2"
+      >
+        <div class="min-w-0">
+          <p
+            id="sideStudentName"
+            class="text-xs font-extrabold text-slate-900 truncate"
+          >
+            Mahasiswa
+          </p>
+          <p
+            id="syncStatusText"
+            class="text-[10px] text-emerald-700 font-semibold"
+          >
+            Supabase Terhubung
+          </p>
+        </div>
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            onclick="openProfileModal()"
+            title="Kode Sinkronisasi & Profil"
+            class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-emeraldDark cursor-pointer"
+          >
+            <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+          </button>
+          <button
+            type="button"
+            onclick="resetDemoData()"
+            title="Kosongkan Data Transkrip"
+            class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-rose-50 text-slate-600 hover:text-rose-600 cursor-pointer"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- KOLOM KONTEN UTAMA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- HEADER APPBAR -->
+      <header
+        class="relative overflow-hidden bg-white/95 backdrop-blur border-b border-emerald-950/10 px-4 lg:px-8 py-3.5 sticky top-0 z-30"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 140 90"
+          class="pointer-events-none select-none absolute -top-2 -right-2 w-28 sm:w-32 h-20 text-emerald-600/20"
+        >
+          <path
+            fill="currentColor"
+            d="M126 8C92 8 68 28 60 56c18-2 36-10 49-23 9-9 15-17 17-25z"
+          />
+          <path
+            fill="currentColor"
+            opacity="0.65"
+            d="M138 34c-20 2-36 14-44 32 13 0 25-6 33-15 6-6 9-12 11-17z"
+          />
+          <path
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            fill="none"
+            opacity="0.55"
+            d="M52 66c22-14 44-32 68-52"
+          />
+        </svg>
+
+        <div
+          class="relative z-10 max-w-5xl mx-auto flex items-center justify-between gap-3"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <div
+              class="w-9 h-9 rounded-2xl bg-sageSoft text-emeraldDark flex items-center justify-center shrink-0"
+            >
+              <i data-lucide="sprout" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-extrabold text-emerald-800"
+                  >StudiKHS</span
+                >
+                <span
+                  id="topSemBadge"
+                  class="px-2 py-0.5 rounded-full bg-sageSoft text-emerald-950 text-[10px] font-extrabold tabular-nums"
+                  >Sem. 1</span
+                >
+                <span
+                  id="topPlanPill"
+                  class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold"
+                  >Gratis</span
+                >
+                <span
+                  id="topSyncBadge"
+                  class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold"
+                  >● Cloud</span
+                >
+              </div>
+              <div class="flex items-center gap-1.5 mt-0.5">
+                <h1
+                  id="greetingHeading"
+                  class="text-sm sm:text-lg font-extrabold text-slate-900 truncate"
+                >
+                  Halo, Mahasiswa!
+                </h1>
+                <button
+                  type="button"
+                  onclick="openProfileModal()"
+                  title="Pengaturan Profil & Sinkronisasi"
+                  class="flutter-tap p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+                >
+                  <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 pr-2 sm:pr-6">
+            <button
+              type="button"
+              onclick="openKhsModal('import')"
+              class="flutter-tap px-2.5 py-2 rounded-2xl bg-sageSoft hover:bg-emerald-100 text-emeraldDark text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+              <span>Upload PDF</span>
+            </button>
+            <button
+              type="button"
+              onclick="openKhsModal('manual')"
+              class="flutter-tap px-3 py-2 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs cursor-pointer"
+            >
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Input KHS</span>
+            </button>
+            <button
+              type="button"
+              onclick="openProModal()"
+              class="flutter-tap px-2.5 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+            >
+              <i data-lucide="crown" class="w-3.5 h-3.5 text-amber-700"></i>
+              <span id="topProBtnText">Pro</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ISI HALAMAN -->
+      <main class="flex-1 px-4 lg:px-8 py-4 lg:py-6 pb-24 lg:pb-8">
+        <div class="max-w-5xl mx-auto space-y-4">
+          <!-- Ringkasan 1 Kalimat -->
+          <div
+            class="rounded-2xl bg-sageSoft border border-emerald-900/10 px-4 py-2.5 flex items-center justify-between gap-3"
+          >
+            <p
+              id="oneLineSummary"
+              class="text-xs sm:text-sm font-semibold text-emerald-950"
+            >
+              Menyinkronkan data akademik...
+            </p>
+            <button
+              type="button"
+              onclick="openProfileModal()"
+              id="targetSksHeaderBtn"
+              class="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 hover:underline shrink-0 tabular-nums cursor-pointer"
+            >
+              Target: 144 SKS
+            </button>
+          </div>
+
+          <!-- HALAMAN 1: BERANDA -->
+          <section id="page-home" class="space-y-4">
+            <div
+              class="hero-emerald-grad rounded-[28px] p-5 sm:p-6 text-white shadow-md space-y-4"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-emerald-100/90"
+                      >IPK Kumulatif</span
+                    >
+                    <button
+                      type="button"
+                      onclick="toggleGpaVisibility()"
+                      title="Sembunyikan / Tampilkan IPK"
+                      class="flutter-tap p-1 rounded-lg hover:bg-white/10 text-emerald-100 cursor-pointer"
+                    >
+                      <i id="eyeIcon" data-lucide="eye" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                  <div class="flex items-baseline gap-2.5 mt-1">
+                    <span
+                      id="statIpk"
+                      class="text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums"
+                      >0.00</span
+                    >
+                    <span
+                      id="statDeltaIps"
+                      class="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold text-emerald-100 tabular-nums"
+                      >IPS 0.00</span
+                    >
+                  </div>
+                </div>
+                <div
+                  class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0"
+                >
+                  <i
+                    data-lucide="bar-chart-3"
+                    class="w-5 h-5 text-emerald-100"
+                  ></i>
+                </div>
+              </div>
+
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/15 text-xs"
+              >
+                <span
+                  id="statPredicate"
+                  class="px-2.5 py-1 rounded-xl bg-white/15 font-extrabold"
+                  >-</span
+                >
+                <span
+                  id="statHeroSub"
+                  class="font-semibold text-emerald-100/90 tabular-nums"
+                  >0 / 144 SKS Lulus</span
+                >
+              </div>
+            </div>
+
+            <!-- Banner Peringatan C/D/E -->
+            <button
+              type="button"
+              id="attentionBannerBtn"
+              onclick="switchPage('attention')"
+              class="flutter-tap w-full text-left rounded-[24px] bg-amber-50/90 hover:bg-amber-100/80 border border-amber-200/90 px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span
+                  class="w-9 h-9 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0"
+                >
+                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                </span>
+                <div class="min-w-0">
+                  <p
+                    id="bannerAlertTitle"
+                    class="text-xs sm:text-sm font-extrabold text-amber-950 truncate"
+                  >
+                    Peringatan Nilai C/D/E
+                  </p>
+                  <p
+                    id="bannerAlertDesc"
+                    class="text-[11px] font-medium text-amber-800 truncate"
+                  >
+                    Klik untuk simulasi ulang beberapa mata kuliah sekaligus
+                  </p>
+                </div>
+              </div>
+              <span
+                class="inline-flex items-center gap-1 text-xs font-extrabold text-amber-950 shrink-0"
+              >
+                <span>Cek</span>
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </span>
+            </button>
+
+            <!-- Target Kelulusan SKS -->
+            <div class="soft-card rounded-[28px] p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span
+                    class="w-9 h-9 rounded-2xl bg-sageSoft text-emeraldDark flex items-center justify-center"
+                  >
+                    <i data-lucide="award" class="w-4 h-4"></i>
+                  </span>
+                  <div>
+                    <div class="flex items-center gap-1.5">
+                      <h2
+                        class="text-xs sm:text-sm font-extrabold text-slate-900"
+                      >
+                        Target Kelulusan SKS
+                      </h2>
+                      <button
+                        type="button"
+                        onclick="openProfileModal()"
+                        class="text-[10px] font-bold text-emeraldLeaf hover:underline cursor-pointer"
+                      >
+                        (Ubah)
+                      </button>
+                    </div>
+                    <p
+                      id="statSksTaken"
+                      class="text-[11px] font-medium text-slate-500 tabular-nums"
+                    >
+                      Ditempuh: 0 SKS
+                    </p>
+                  </div>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span
+                    id="statSksPass"
+                    class="text-xs sm:text-sm font-extrabold text-emeraldDark"
+                    >0 / 144 SKS</span
+                  >
+                  <p
+                    id="statSksLeft"
+                    class="text-[10px] font-semibold text-slate-500"
+                  >
+                    Sisa: 144 SKS
+                  </p>
+                </div>
+              </div>
+              <div class="w-full h-3 rounded-full bg-sageSoft overflow-hidden">
+                <div
+                  id="statSksBar"
+                  class="h-full bg-emeraldLeaf rounded-full transition-all duration-300"
+                  style="width: 0%"
+                ></div>
+              </div>
+            </div>
+
+            <!-- Grid Tengah -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div
+                class="lg:col-span-5 soft-card rounded-[28px] p-4 sm:p-5 space-y-3"
+              >
+                <div class="flex items-center justify-between">
+                  <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">
+                    Aktivitas Akademik Terbaru
+                  </h2>
+                  <button
+                    type="button"
+                    onclick="switchPage('transcript')"
+                    class="text-[11px] font-extrabold text-emeraldLeaf hover:underline cursor-pointer"
+                  >
+                    Lihat Semua →
+                  </button>
+                </div>
+                <div id="recentActivityList" class="space-y-2.5"></div>
+                <div
+                  class="pt-2 border-t border-slate-100 flex items-start justify-between gap-2"
+                >
+                  <p
+                    id="quoteText"
+                    class="text-[11px] text-slate-600 leading-relaxed"
+                  ></p>
+                  <button
+                    type="button"
+                    onclick="rotateQuote()"
+                    class="flutter-tap px-2.5 py-1 rounded-xl bg-sageSoft text-emeraldDark text-[10px] font-extrabold shrink-0 cursor-pointer"
+                  >
+                    Baru
+                  </button>
+                </div>
+              </div>
+
+              <div
+                class="lg:col-span-7 soft-card rounded-[28px] p-4 sm:p-5 space-y-4"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2
+                      class="text-xs sm:text-sm font-extrabold text-slate-900"
+                    >
+                      Grafik Tren IPS &amp; IPK
+                    </h2>
+                    <p
+                      id="chartReadout"
+                      class="text-xs font-bold text-emeraldLeaf tabular-nums mt-0.5"
+                    >
+                      Klik titik semester untuk detail
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-3 text-[11px] font-bold">
+                    <span class="flex items-center gap-1 text-emerald-800">
+                      <span
+                        class="w-2.5 h-2.5 rounded-full bg-emeraldLeaf"
+                      ></span>
+                      IPS
+                    </span>
+                    <span class="flex items-center gap-1 text-teal-700">
+                      <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
+                      IPK
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  class="bg-sageCanvas rounded-2xl p-3 border border-emerald-950/5"
+                >
+                  <svg
+                    id="trendSvg"
+                    viewBox="0 0 540 175"
+                    class="w-full h-40 overflow-visible"
+                  ></svg>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t border-slate-100">
+                  <div
+                    class="flex items-center justify-between text-xs font-bold text-slate-600 tabular-nums"
+                  >
+                    <span>Distribusi Nilai (Bobot SKS)</span>
+                    <span id="distTotalSks">0 SKS</span>
+                  </div>
+                  <div
+                    id="stackedBar"
+                    class="w-full h-3 rounded-full overflow-hidden flex bg-sageSoft gap-0.5"
+                  ></div>
+                  <div
+                    id="gradeGrid"
+                    class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 tabular-nums"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- HALAMAN 2: PERLU PERHATIAN -->
+          <section id="page-attention" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+                  Perlu Perhatian &amp; Kalkulator Dampak Ulang
+                </h2>
+                <p class="text-xs text-slate-500">
+                  Centang 1 atau beberapa mata kuliah C/D/E yang diulang, lalu
+                  pilih target nilainya
+                </p>
+              </div>
+              <span
+                id="attentionCountBadge"
+                class="px-3 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold tabular-nums"
+                >0 Matkul</span
+              >
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div
+                class="lg:col-span-6 soft-card rounded-[28px] p-4 sm:p-5 space-y-3 h-fit"
+              >
+                <div
+                  class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100"
+                >
+                  <span class="text-xs font-extrabold text-slate-800"
+                    >Pilih Matkul Diulang</span
+                  >
+                  <div class="flex items-center gap-2 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onclick="selectAllAttention(true)"
+                      class="text-emeraldLeaf hover:underline cursor-pointer"
+                    >
+                      Pilih Semua
+                    </button>
+                    <span class="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      onclick="selectAllAttention(false)"
+                      class="text-slate-500 hover:underline cursor-pointer"
+                    >
+                      Kosongkan
+                    </button>
+                  </div>
+                </div>
+                <div id="attentionCheckboxList" class="space-y-2.5"></div>
+              </div>
+
+              <div
+                class="lg:col-span-6 soft-card rounded-[28px] p-4 sm:p-5 space-y-4 h-fit"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <span
+                      class="text-[10px] font-extrabold uppercase tracking-wider text-emeraldLeaf"
+                      >Simulasi Gabungan</span
+                    >
+                    <h3 class="text-sm font-extrabold text-slate-900 mt-0.5">
+                      Target Nilai per Mata Kuliah
+                    </h3>
+                  </div>
+                  <span
+                    id="checkedSummaryBadge"
+                    class="px-2.5 py-1 rounded-xl bg-sageSoft text-emeraldDark text-[11px] font-extrabold tabular-nums"
+                    >0 dipilih • 0 SKS</span
+                  >
+                </div>
+
+                <div id="retakeTargetRows" class="space-y-2"></div>
+
+                <div
+                  class="rounded-[24px] hero-emerald-grad p-4 text-white space-y-3"
+                >
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <p class="text-[11px] font-semibold text-emerald-100/85">
+                        Estimasi IPK Kumulatif Baru
+                      </p>
+                      <p
+                        id="retakeCombinedIpk"
+                        class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-0.5"
+                      >
+                        0.00
+                      </p>
+                      <p
+                        id="retakeBaseIpkLabel"
+                        class="text-[11px] text-emerald-100/80 tabular-nums mt-0.5"
+                      >
+                        IPK awal: 0.00
+                      </p>
+                    </div>
+                    <div class="text-right tabular-nums">
+                      <span
+                        id="retakeCombinedDiff"
+                        class="inline-block px-3 py-1 rounded-xl bg-white/15 text-xs sm:text-sm font-extrabold"
+                        >+0.00</span
+                      >
+                      <p
+                        id="retakePointsGainLabel"
+                        class="text-[11px] font-semibold text-emerald-100/90 mt-1"
+                      >
+                        Selisih bobot: +0.0
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="applyRetakeBtn"
+                    onclick="applyRetakeToTranscript()"
+                    class="flutter-tap w-full py-2.5 px-3 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <i data-lucide="check-check" class="w-4 h-4"></i>
+                    <span>Terapkan Nilai Target ke Database</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- HALAMAN 3: SIMULATOR TARGET -->
+          <section id="page-target" class="hidden space-y-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+                Simulator Target Semester Depan
+              </h2>
+              <p class="text-xs text-slate-500">
+                Simulasikan beban SKS, porsi nilai A, dan batas nilai C tanpa
+                mengubah KHS asli
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div
+                class="lg:col-span-5 hero-emerald-grad rounded-[28px] p-5 text-white space-y-4 h-fit"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-emerald-100"
+                    >Proyeksi IPK Kumulatif</span
+                  >
+                  <span
+                    id="simIpsPill"
+                    class="px-2.5 py-1 rounded-full bg-white/15 text-xs font-extrabold tabular-nums"
+                    >IPS 0.00</span
+                  >
+                </div>
+                <div class="flex items-baseline gap-2.5">
+                  <span
+                    id="simNewIpk"
+                    class="text-4xl font-extrabold tabular-nums"
+                    >0.00</span
+                  >
+                  <span
+                    id="simDiffLabel"
+                    class="text-xs font-bold text-emerald-200 tabular-nums"
+                    >+0.00</span
+                  >
+                </div>
+                <p
+                  id="simBreakdown"
+                  class="text-xs text-emerald-100/90 leading-relaxed tabular-nums"
+                >
+                  -
+                </p>
+              </div>
+
+              <div class="lg:col-span-7 soft-card rounded-[28px] p-5 space-y-4">
+                <div>
+                  <div
+                    class="flex justify-between text-xs font-extrabold text-slate-800 mb-1 tabular-nums"
+                  >
+                    <span>Beban SKS Semester Depan</span>
+                    <span id="simSksVal" class="text-emeraldLeaf">18 SKS</span>
+                  </div>
+                  <input
+                    id="simSksSlider"
+                    type="range"
+                    min="6"
+                    max="24"
+                    step="2"
+                    value="18"
+                    oninput="renderTargetSimulator()"
+                    class="w-full accent-emerald-700 cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <div
+                    class="flex justify-between text-xs font-extrabold text-slate-800 mb-1 tabular-nums"
+                  >
+                    <span>Porsi SKS Bernilai A</span>
+                    <span id="simAVal" class="text-emeraldLeaf">50%</span>
+                  </div>
+                  <input
+                    id="simASlider"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="10"
+                    value="50"
+                    oninput="renderTargetSimulator()"
+                    class="w-full accent-emerald-700 cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <div
+                    class="flex justify-between text-xs font-extrabold text-slate-800 mb-1 tabular-nums"
+                  >
+                    <span>Batas Maksimal SKS Bernilai C</span>
+                    <span id="simCVal" class="text-amber-700">0 SKS</span>
+                  </div>
+                  <input
+                    id="simCSlider"
+                    type="range"
+                    min="0"
+                    max="9"
+                    step="3"
+                    value="0"
+                    oninput="renderTargetSimulator()"
+                    class="w-full accent-amber-600 cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- HALAMAN 4: TRANSKRIP & REFLEKSI -->
+          <section id="page-transcript" class="hidden space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900">
+                  Transkrip &amp; Refleksi Semester
+                </h2>
+                <p class="text-xs text-slate-500">
+                  Upload PDF transkrip, input manual, edit nilai, dan catatan
+                  evaluasi tiap semester
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onclick="openKhsModal('import')"
+                  class="flutter-tap px-3 py-2 rounded-2xl bg-sageSoft hover:bg-emerald-100 text-emeraldDark text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+                  <span>Upload PDF / Impor</span>
+                </button>
+                <button
+                  type="button"
+                  onclick="openKhsModal('manual')"
+                  class="flutter-tap px-3.5 py-2 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Tambah Matkul</span>
+                </button>
+              </div>
+            </div>
+
+            <div
+              class="soft-card rounded-[24px] p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+            >
+              <div class="relative flex-1">
+                <i
+                  data-lucide="search"
+                  class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
+                ></i>
+                <input
+                  id="searchTranscriptInput"
+                  type="text"
+                  oninput="renderTranscript()"
+                  placeholder="Cari kode atau nama mata kuliah..."
+                  class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-sageCanvas border border-slate-200 text-xs focus:outline-none focus:border-emerald-700"
+                />
+              </div>
+              <div class="flex items-center gap-2">
+                <select
+                  id="filterSemesterSelect"
+                  onchange="renderTranscript()"
+                  class="px-3 py-1.5 rounded-xl bg-sageCanvas border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+                >
+                  <option value="all">Semua Semester</option>
+                </select>
+                <select
+                  id="filterGradeSelect"
+                  onchange="renderTranscript()"
+                  class="px-3 py-1.5 rounded-xl bg-sageCanvas border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+                >
+                  <option value="all">Semua Nilai</option>
+                  <option value="low">Hanya C / D / E</option>
+                  <option value="high">Hanya A+ / A</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="soft-card rounded-[28px] overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr
+                      class="bg-sageCanvas border-b border-slate-100 text-[11px] font-extrabold text-slate-600 uppercase"
+                    >
+                      <th class="py-3 px-4">Sem</th>
+                      <th class="py-3 px-4">Kode &amp; Mata Kuliah</th>
+                      <th class="py-3 px-4">SKS</th>
+                      <th class="py-3 px-4">Nilai</th>
+                      <th class="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody
+                    id="transcriptTableBody"
+                    class="divide-y divide-slate-100 text-xs tabular-nums"
+                  ></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="soft-card rounded-[28px] p-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-sm font-extrabold text-slate-900">
+                  Catatan Refleksi Semester
+                </h3>
+                <select
+                  id="reflectionSemSelect"
+                  onchange="loadReflectionInput()"
+                  class="px-2.5 py-1.5 rounded-xl bg-sageCanvas border border-slate-200 text-xs font-bold cursor-pointer"
+                ></select>
+              </div>
+              <textarea
+                id="reflectionTextarea"
+                rows="3"
+                placeholder="Tulis evaluasi belajar, kendala praktikum, atau target semester ini..."
+                class="w-full rounded-2xl border border-slate-200 p-3 text-xs text-slate-800 focus:outline-none focus:border-emerald-700"
+              ></textarea>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  onclick="saveReflection()"
+                  class="flutter-tap px-4 py-2 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold cursor-pointer"
+                >
+                  Simpan ke Cloud
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- BOTTOM NAVIGATION BAR (MOBILE) -->
+    <nav
+      class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-emerald-950/10 px-2 py-1.5 flex items-center justify-around"
+      aria-label="Navigasi Mobile"
+    >
+      <button
+        type="button"
+        data-nav="home"
+        onclick="switchPage('home')"
+        class="nav-btn flutter-tap flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-[10px] font-bold cursor-pointer"
+      >
+        <i data-lucide="home" class="w-4 h-4"></i>
+        <span>Beranda</span>
+      </button>
+      <button
+        type="button"
+        data-nav="attention"
+        onclick="switchPage('attention')"
+        class="nav-btn flutter-tap flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-[10px] font-bold cursor-pointer"
+      >
+        <i data-lucide="alert-circle" class="w-4 h-4"></i>
+        <span>Perhatian</span>
+      </button>
+      <button
+        type="button"
+        data-nav="target"
+        onclick="switchPage('target')"
+        class="nav-btn flutter-tap flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-[10px] font-bold cursor-pointer"
+      >
+        <i data-lucide="target" class="w-4 h-4"></i>
+        <span>Target</span>
+      </button>
+      <button
+        type="button"
+        data-nav="transcript"
+        onclick="switchPage('transcript')"
+        class="nav-btn flutter-tap flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl text-[10px] font-bold cursor-pointer"
+      >
+        <i data-lucide="book-open" class="w-4 h-4"></i>
+        <span>Transkrip</span>
+      </button>
+    </nav>
+
+    <!-- MODAL INPUT / EDIT MATA KULIAH & UPLOAD PDF / IMPOR TEKS -->
+    <div
+      id="khsModal"
+      class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        class="sheet-anim bg-white rounded-t-[28px] sm:rounded-[28px] max-w-lg w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto"
+      >
+        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto sm:hidden"></div>
+        <div class="flex items-center justify-between">
+          <h3 id="khsModalTitle" class="text-sm font-extrabold text-slate-900">
+            Input Mata Kuliah
+          </h3>
+          <button
+            type="button"
+            onclick="closeKhsModal()"
+            class="flutter-tap p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Form Manual / Edit -->
+        <div id="manualFormBox" class="space-y-3">
+          <input type="hidden" id="editCourseId" value="" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+                >Semester</label
+              >
+              <input
+                id="inpSem"
+                type="number"
+                min="1"
+                max="14"
+                value="1"
+                class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+                >Kode Matkul</label
+              >
+              <input
+                id="inpCode"
+                type="text"
+                placeholder="IF101"
+                class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1"
+              >Nama Mata Kuliah</label
+            >
+            <input
+              id="inpName"
+              type="text"
+              placeholder="Ketik nama mata kuliah..."
+              class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+                >SKS</label
+              >
+              <select
+                id="inpSks"
+                class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums"
+              >
+                <option value="1">1 SKS</option>
+                <option value="2">2 SKS</option>
+                <option value="3" selected>3 SKS</option>
+                <option value="4">4 SKS</option>
+                <option value="6">6 SKS</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+                >Nilai Huruf</label
+              >
+              <select
+                id="inpGrade"
+                class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold"
+              >
+                <option value="A+">A+ (4.0)</option>
+                <option value="A">A (3.7)</option>
+                <option value="B+">B+ (3.3)</option>
+                <option value="B" selected>B (3.0)</option>
+                <option value="C">C (2.0)</option>
+                <option value="D">D (1.0)</option>
+                <option value="E">E (0.0)</option>
+              </select>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="saveCourseManual()"
+            class="flutter-tap w-full py-2.5 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold cursor-pointer"
+          >
+            Simpan Mata Kuliah
+          </button>
+        </div>
+
+        <!-- Form Upload PDF & Impor Teks -->
+        <div id="importFormBox" class="hidden space-y-3">
+          <!-- Upload File PDF -->
+          <div
+            class="rounded-2xl border-2 border-dashed border-emerald-800/25 bg-sageCanvas p-4 space-y-2"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <label
+                for="pdfTranscriptInput"
+                class="text-xs font-extrabold text-emeraldDark cursor-pointer flex items-center gap-1.5"
+              >
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>Pilih File Transkrip / KHS (.pdf)</span>
+              </label>
+              <span
+                id="pdfStatusText"
+                class="text-[10px] font-bold text-slate-500"
+                >Siap upload</span
+              >
+            </div>
+            <input
+              id="pdfTranscriptInput"
+              type="file"
+              accept="application/pdf,.pdf"
+              onchange="handlePdfFileUpload(event)"
+              class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-sageSoft file:text-emeraldDark hover:file:bg-emerald-100 cursor-pointer"
+            />
+            <div class="flex items-center gap-2 pt-1">
+              <label
+                for="pdfDefaultSem"
+                class="text-[11px] font-bold text-slate-600"
+                >Default Semester jika tidak terdeteksi:</label
+              >
+              <input
+                id="pdfDefaultSem"
+                type="number"
+                min="1"
+                max="14"
+                value="1"
+                class="w-16 rounded-xl border border-slate-200 bg-white px-2 py-1 text-xs font-bold tabular-nums"
+              />
+            </div>
+          </div>
+
+          <!-- Preview Hasil Baca PDF -->
+          <div
+            id="pdfPreviewWrapper"
+            class="hidden space-y-2 rounded-2xl border border-emerald-900/15 bg-white p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span
+                id="pdfPreviewCount"
+                class="text-xs font-extrabold text-emeraldDark"
+                >0 matkul terdeteksi</span
+              >
+              <button
+                type="button"
+                onclick="clearPdfPreview()"
+                class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+              >
+                Bersihkan
+              </button>
+            </div>
+            <div
+              id="pdfPreviewList"
+              class="max-h-44 overflow-y-auto space-y-1.5 text-xs"
+            ></div>
+            <button
+              type="button"
+              onclick="saveParsedPdfCourses()"
+              class="flutter-tap w-full py-2 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold cursor-pointer"
+            >
+              Simpan Hasil PDF ke Transkrip
+            </button>
+          </div>
+
+          <!-- Opsi Ketik / Tempel Teks Manual -->
+          <div class="pt-2 border-t border-slate-100 space-y-2">
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Atau ketik/tempel manual per baris:
+              <code class="bg-slate-100 px-1.5 py-0.5 rounded"
+                >Semester, Kode, Nama Matkul, SKS, Nilai</code
+              ><br />
+              Contoh:
+              <code class="bg-slate-100 px-1.5 py-0.5 rounded"
+                >1, MK101, Algoritma, 3, A</code
+              >
+            </p>
+            <textarea
+              id="importText"
+              rows="3"
+              placeholder="1, MK101, Algoritma, 3, A&#10;1, MK102, Basis Data, 3, B+"
+              class="w-full rounded-2xl border border-slate-200 p-3 text-xs font-mono"
+            ></textarea>
+            <button
+              type="button"
+              onclick="importCoursesText()"
+              class="flutter-tap w-full py-2.5 rounded-2xl bg-sageSoft hover:bg-emerald-100 text-emeraldDark text-xs font-bold cursor-pointer"
+            >
+              Impor dari Teks Manual
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL PRO & BACKUP -->
+    <div
+      id="proModal"
+      class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        class="sheet-anim bg-white rounded-t-[28px] sm:rounded-[28px] max-w-md w-full p-5 space-y-4 shadow-xl"
+      >
+        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto sm:hidden"></div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span
+              class="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center"
+            >
+              <i data-lucide="crown" class="w-4 h-4"></i>
+            </span>
+            <h3 class="text-sm font-extrabold text-slate-900">
+              Simulasi Bayar Lunas Pro
+            </h3>
+          </div>
+          <button
+            type="button"
+            onclick="closeProModal()"
+            class="flutter-tap p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Mode riset MVP: pilih paket bayar lunas untuk menguji minat mahasiswa
+          membuka riwayat multi-semester &amp; ekspor cadangan data.
+        </p>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onclick="activateProSim('Paket 1 Semester (Rp15.000)')"
+            class="flutter-tap text-left p-3.5 rounded-2xl border-2 border-emeraldLeaf bg-sageSoft/70 hover:bg-sageSoft cursor-pointer"
+          >
+            <span
+              class="block text-[10px] font-extrabold uppercase text-emerald-800"
+              >1 Semester</span
+            >
+            <span
+              class="block text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums"
+              >Rp15.000</span
+            >
+            <span class="block text-[10px] text-slate-600 mt-1"
+              >Bayar lunas 1 periode kuliah</span
+            >
+          </button>
+          <button
+            type="button"
+            onclick="activateProSim('Paket Studi Lunas (Rp35.000)')"
+            class="flutter-tap text-left p-3.5 rounded-2xl border border-slate-200 hover:border-emeraldLeaf cursor-pointer"
+          >
+            <span
+              class="block text-[10px] font-extrabold uppercase text-slate-500"
+              >Hemat Studi</span
+            >
+            <span
+              class="block text-sm font-extrabold text-slate-900 mt-0.5 tabular-nums"
+              >Rp35.000</span
+            >
+            <span class="block text-[10px] text-slate-600 mt-1"
+              >Akses lunas hingga lulus</span
+            >
+          </button>
+        </div>
+
+        <div
+          id="proActiveBox"
+          class="hidden p-3 rounded-2xl bg-sageSoft border border-emerald-900/15 flex items-center justify-between text-xs"
+        >
+          <span id="proStatusLabel" class="font-bold text-emerald-950"
+            >Pro Aktif</span
+          >
+          <button
+            type="button"
+            onclick="deactivateProSim()"
+            class="font-extrabold text-rose-700 hover:underline cursor-pointer"
+          >
+            Batalkan Simulasi
+          </button>
+        </div>
+
+        <div
+          class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2"
+        >
+          <button
+            type="button"
+            onclick="exportBackupJson()"
+            class="flutter-tap flex-1 py-2 px-3 rounded-2xl bg-sageCanvas hover:bg-sageSoft text-emeraldDark text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Ekspor (.json)</span>
+          </button>
+          <button
+            type="button"
+            onclick="resetDemoData()"
+            class="flutter-tap flex-1 py-2 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Kosongkan Data</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL PROFIL, TARGET SKS & KODE SINKRONISASI CLOUD -->
+    <div
+      id="profileModal"
+      class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        class="sheet-anim bg-white rounded-t-[28px] sm:rounded-[28px] max-w-sm w-full p-5 space-y-4 shadow-xl"
+      >
+        <div class="w-10 h-1 rounded-full bg-slate-200 mx-auto sm:hidden"></div>
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">
+            Profil &amp; Sinkronisasi Cloud
+          </h3>
+          <button
+            type="button"
+            onclick="closeProfileModal()"
+            class="flutter-tap p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+          >
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label
+              for="inpStudentName"
+              class="block text-[11px] font-bold text-slate-600 mb-1"
+              >Nama Mahasiswa</label
+            >
+            <input
+              id="inpStudentName"
+              type="text"
+              maxlength="60"
+              class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-700"
+            />
+          </div>
+          <div>
+            <label
+              for="inpTargetSks"
+              class="block text-[11px] font-bold text-slate-600 mb-1"
+              >Target SKS Kelulusan (D3: 110-120 | S1/D4: 144)</label
+            >
+            <input
+              id="inpTargetSks"
+              type="number"
+              min="40"
+              max="200"
+              class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums focus:outline-none focus:border-emerald-700"
+            />
+          </div>
+          <button
+            type="button"
+            onclick="saveProfileSettings()"
+            class="flutter-tap w-full py-2.5 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold cursor-pointer"
+          >
+            Simpan Profil
+          </button>
+
+          <div class="pt-3 border-t border-slate-100 space-y-2">
+            <label class="block text-[11px] font-bold text-slate-600"
+              >Kode Sinkronisasi Perangkat (Supabase)</label
+            >
+            <div class="flex gap-1.5">
+              <input
+                id="syncCodeDisplay"
+                type="text"
+                readonly
+                class="flex-1 rounded-xl bg-sageCanvas border border-slate-200 px-2.5 py-1.5 text-[11px] font-mono text-slate-700"
+              />
+              <button
+                type="button"
+                onclick="copySyncCode()"
+                class="flutter-tap px-2.5 py-1.5 rounded-xl bg-sageSoft text-emeraldDark text-[11px] font-bold cursor-pointer"
+              >
+                Salin
+              </button>
+            </div>
+            <div class="flex gap-1.5 pt-1">
+              <input
+                id="inpSwitchSyncCode"
+                type="text"
+                placeholder="Tempel kode dari perangkat lain..."
+                class="flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px]"
+              />
+              <button
+                type="button"
+                onclick="switchDeviceToken()"
+                class="flutter-tap px-3 py-1.5 rounded-xl bg-emeraldLeaf text-white text-[11px] font-bold cursor-pointer"
+              >
+                Muat
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Urutan Script Modular -->
+    <script src="js/config.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/supabase-api.js"></script>
+    <script src="js/pdf-import.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
