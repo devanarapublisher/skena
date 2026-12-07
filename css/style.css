@@ -1,69 +1,83 @@
-* {
+:root {
+  --sage-canvas: #f6f9f7;
+  --sage-soft: #eaf3ec;
+  --emerald-dark: #134e2e;
+  --emerald-leaf: #228b53;
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
 
+html,
 body {
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
-  background-color: #f6f9f7;
-  color: #15241b;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  background-color: var(--sage-canvas);
+  color: #0f172a;
+  overscroll-behavior-y: contain;
+  -webkit-text-size-adjust: 100%;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-  font-family: "Inter", sans-serif;
+/* Penyesuaian notch & home indicator di layar HP */
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Permukaan kartu & hero gradient */
+.soft-card {
+  background: #ffffff;
+  border: 1px solid rgba(19, 78, 46, 0.09);
+  box-shadow: 0 6px 24px -10px rgba(19, 78, 46, 0.08);
 }
 
 .hero-emerald-grad {
-  background:
-    radial-gradient(
-      120% 100% at 96% 8%,
-      rgba(134, 239, 172, 0.25) 0%,
-      rgba(34, 139, 83, 0.08) 45%,
-      transparent 72%
-    ),
-    linear-gradient(135deg, #134e2e 0%, #1b6b40 58%, #279258 100%);
+  background: linear-gradient(135deg, #134e2e 0%, #1d6f43 55%, #228b53 100%);
 }
 
-.soft-card {
-  background-color: #ffffff;
-  border: 1px solid rgba(19, 78, 46, 0.09);
-  box-shadow: 0 8px 24px -14px rgba(19, 78, 46, 0.14);
-}
-
+/* Respons sentuhan / tap ala aplikasi mobile */
 .flutter-tap {
   transition:
-    transform 0.14s cubic-bezier(0.2, 0, 0, 1),
-    background-color 0.16s ease,
-    box-shadow 0.16s ease;
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+  touch-action: manipulation;
 }
 
 .flutter-tap:active {
-  transform: scale(0.975);
+  transform: scale(0.97);
 }
 
-@keyframes toastPop {
+/* Navigasi bawah (mobile) & sidebar (desktop) */
+.nav-btn {
+  color: #475569;
+}
+
+.nav-btn.is-active {
+  background-color: var(--sage-soft);
+  color: var(--emerald-dark);
+}
+
+@media (min-width: 1024px) {
+  .nav-btn.is-active {
+    background-color: var(--emerald-dark);
+    color: #ffffff;
+  }
+}
+
+/* Animasi modal / bottom sheet di HP */
+@keyframes sheetSlideUp {
   from {
     opacity: 0;
-    transform: translateY(-10px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.toast-pop {
-  animation: toastPop 0.22s cubic-bezier(0.2, 0, 0, 1) forwards;
-}
-
-@keyframes sheetUp {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(20px);
   }
   to {
     opacity: 1;
@@ -72,5 +86,24 @@ body {
 }
 
 .sheet-anim {
-  animation: sheetUp 0.24s cubic-bezier(0.2, 0, 0, 1) forwards;
+  animation: sheetSlideUp 0.2s ease-out;
+}
+
+/* Scrollbar halus untuk preview / tabel */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(19, 78, 46, 0.18);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(19, 78, 46, 0.32);
 }

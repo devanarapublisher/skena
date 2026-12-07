@@ -1,228 +1,217 @@
-let parsedPdfCourses = [];
-
 if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
   window.pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 }
 
-function clearPdfPreview() {
-  parsedPdfCourses = [];
-  const fileInput = document.getElementById("pdfTranscriptInput");
-  const statusEl = document.getElementById("pdfStatusText");
-  const wrapEl = document.getElementById("pdfPreviewWrapper");
-  const listEl = document.getElementById("pdfPreviewList");
+let parsedPdfBuffer = [];
 
-  if (fileInput) fileInput.value = "";
-  if (statusEl) statusEl.textContent = "Siap upload";
-  if (listEl) listEl.innerHTML = "";
-  if (wrapEl) wrapEl.classList.add("hidden");
+function normalizeGradeToken(raw) {
+  const cleaned = String(raw || "")
+    .trim()
+    .toUpperCase();
+  return GRADE_ORDER.includes(cleaned) ? cleaned : null;
 }
 
-async function extractTextFromPdfFile(file) {
-  const buffer = await file.arrayBuffer();
-  const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
-  const lines = [];
+function parseCoursesFromRawText(rawText, defaultSemester = 1) {
+  const lines = String(rawText || "")
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
 
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-    const page = await pdf.getPage(pageNum);
-    const textContent = await page.getTextContent();
-
-    const rowMap = new Map();
-    for (const item of textContent.items) {
-      if (!item.str || !item.str.trim()) continue;
-      const yKey = Math.round(item.transform[5] / 4) * 4;
-      if (!rowMap.has(yKey)) rowMap.set(yKey, []);
-      rowMap.get(yKey).push({
-        x: item.transform[4],
-        str: item.str.trim(),
-      });
-    }
-
-    const sortedYs = [...rowMap.keys()].sort((a, b) => b - a);
-    for (const y of sortedYs) {
-      const rowItems = rowMap.get(y).sort((a, b) => a.x - b.x);
-      const lineText = rowItems
-        .map((i) => i.str)
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (lineText) lines.push(lineText);
-    }
-  }
-
-  return lines;
-}
-
-function parseTranscriptLines(lines, defaultSem = 1) {
   const results = [];
-  let currentSem = Number(defaultSem) || 1;
+  const seenKeys = new Set();
 
-  // Format SIAKAD USNI: "1 TI113001 Algoritma dan Pemrograman B+ 3.30 3 9.9"
-  const rowRegex =
-    /^(\d{1,3})\s+([A-Z]{1,4}\d{3,6})\s+(.+?)\s+(A\+|A-|B\+|B-|C\+|A|B|C|D|E)\s+(\d+\.\d{1,2})\s+(1[0-2]|[1-9])\s+(\d+(?:\.\d+)?)$/i;
+  // Cocokkan pola: [Kode Matkul] [Nama Matkul] [Nilai Huruf] [Angka Mutu opsional] [SKS]
+  const coursePattern =
+    /\b([A-Z]{1,4}\d{3,8})\s+(.+?)\s+(A\+|A-|A|B\+|B-|B|C\+|C|D|E)(?:\s+\d+[.,]\d+)?\s+(\d{1,2})\b/gi;
 
-  for (const rawLine of lines) {
-    const semMatch = rawLine.match(/\bsemester\s*(?:ke-?)?\s*(\d{1,2})\b/i);
-    if (semMatch) {
-      const foundSem = Number(semMatch[1]);
-      if (foundSem >= 1 && foundSem <= 14) currentSem = foundSem;
-    }
+  lines.forEach((line) => {
+    coursePattern.lastIndex = 0;
+    let match;
+    while ((match = coursePattern.exec(line)) !== null) {
+      const code = match[1].trim().toUpperCase();
+      let name = match[2]
+        .replace(/^[\|\s:-]+|[\|\s:-]+$/g, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
+      const grade = normalizeGradeToken(match[3]);
+      const sks = Number(match[4]);
 
-    const m = rawLine.match(rowRegex);
-    if (m) {
-      const code = m[2].toUpperCase();
-      const name = m[3].trim();
-      const grade = m[4].toUpperCase();
-      const sks = Number(m[6]);
+      if (!grade || !name || name.length < 2 || sks < 1 || sks > 24) continue;
 
-      if (GRADE_POINTS[grade] !== undefined && name.length >= 2) {
-        results.push({
-          sem: currentSem,
-          code,
-          name,
-          sks,
-          grade,
-        });
-      }
-      continue;
-    }
+      const dedupKey = `${code}|${name}|${sks}|${grade}`;
+      if (seenKeys.has(dedupKey)) continue;
+      seenKeys.add(dedupKey);
 
-    // Fallback umum untuk format transkrip kampus lain
-    const gradeMatch = rawLine.match(/\b(A\+|A-|B\+|B-|C\+|A|B|C|D|E)\b/i);
-    if (!gradeMatch) continue;
-
-    const grade = gradeMatch[1].toUpperCase();
-    if (GRADE_POINTS[grade] === undefined) continue;
-
-    const codeMatch = rawLine.match(/\b([A-Z]{1,4}\s*[-_]?\s*\d{2,6})\b/i);
-    const code = codeMatch
-      ? codeMatch[1].replace(/\s+/g, "").toUpperCase()
-      : "";
-
-    const gradeIdx = rawLine.toUpperCase().lastIndexOf(grade);
-    const beforeGrade = rawLine.slice(0, gradeIdx);
-    const sksCandidates = [...beforeGrade.matchAll(/\b(1[0-2]|[1-9])\b/g)].map(
-      (x) => Number(x[1]),
-    );
-    if (!sksCandidates.length) continue;
-
-    const sks = sksCandidates[sksCandidates.length - 1];
-    const name = beforeGrade
-      .replace(/^\d{1,3}\s+/, "")
-      .replace(codeMatch ? codeMatch[0] : "", "")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (name.length >= 3) {
       results.push({
-        sem: currentSem,
+        semester: defaultSemester,
         code,
         name,
         sks,
         grade,
       });
     }
-  }
+  });
 
   return results;
 }
 
 async function handlePdfFileUpload(event) {
   const file = event.target.files?.[0];
+  const statusEl = document.getElementById("pdfStatusText");
   if (!file) return;
 
-  const isPdf =
-    file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-  if (!isPdf) {
-    showToast("Harap pilih file berformat PDF (.pdf).");
-    clearPdfPreview();
-    return;
-  }
-
-  const statusEl = document.getElementById("pdfStatusText");
-  const defaultSem =
-    Number(document.getElementById("pdfDefaultSem")?.value) || 1;
-
   if (!window.pdfjsLib) {
-    showToast("Pustaka pembaca PDF belum termuat. Cek koneksi internet.");
+    showToast("Library PDF.js belum termuat.", "error");
     return;
   }
+
+  const semInput = document.getElementById("pdfDefaultSem");
+  const defaultSem = Math.max(1, Math.min(14, Number(semInput?.value) || 1));
+
+  if (statusEl) statusEl.textContent = "Membaca PDF...";
 
   try {
-    if (statusEl) statusEl.textContent = "Membaca PDF...";
-    const lines = await extractTextFromPdfFile(file);
-    parsedPdfCourses = parseTranscriptLines(lines, defaultSem);
+    const arrayBuffer = await file.arrayBuffer();
+    const pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuffer })
+      .promise;
+    let combinedText = "";
 
-    if (statusEl) {
-      statusEl.textContent = `${parsedPdfCourses.length} matkul ditemukan`;
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+      const page = await pdfDoc.getPage(pageNum);
+      const textContent = await page.getTextContent();
+
+      const rowsByY = new Map();
+      textContent.items.forEach((item) => {
+        if (!item.str || !item.str.trim()) return;
+        const rawY = Array.isArray(item.transform) ? item.transform[5] : 0;
+        const yBucket = Math.round(rawY / 4) * 4;
+        if (!rowsByY.has(yBucket)) rowsByY.set(yBucket, []);
+        rowsByY.get(yBucket).push({
+          x: Array.isArray(item.transform) ? item.transform[4] : 0,
+          str: item.str.trim(),
+        });
+      });
+
+      const sortedRows = Array.from(rowsByY.entries())
+        .sort((a, b) => b[0] - a[0])
+        .map(([, items]) =>
+          items
+            .sort((a, b) => a.x - b.x)
+            .map((it) => it.str)
+            .join(" "),
+        );
+
+      combinedText += sortedRows.join("\n") + "\n";
     }
 
-    renderPdfPreviewList();
-    if (!parsedPdfCourses.length) {
+    if (!combinedText.trim()) {
+      if (statusEl) statusEl.textContent = "PDF tanpa teks";
       showToast(
-        "Teks matkul tidak otomatis terdeteksi. Coba ketik/tempel di kolom teks di bawah.",
+        "PDF tidak mengandung lapisan teks. Gunakan impor teks manual di bawah.",
+        "info",
+      );
+      return;
+    }
+
+    parsedPdfBuffer = parseCoursesFromRawText(combinedText, defaultSem);
+    renderPdfPreviewList();
+
+    if (statusEl) {
+      statusEl.textContent = `${parsedPdfBuffer.length} matkul terbaca`;
+    }
+
+    if (parsedPdfBuffer.length === 0) {
+      showToast(
+        "Teks PDF terbaca, tapi belum ada baris cocok otomatis. Gunakan impor teks manual di bawah.",
+        "info",
+      );
+    } else {
+      showToast(
+        `${parsedPdfBuffer.length} mata kuliah terdeteksi. Periksa lalu klik Simpan Hasil PDF.`,
+        "success",
       );
     }
   } catch (err) {
-    console.error("PDF parse error:", err);
+    console.error("PDF import error:", err);
     if (statusEl) statusEl.textContent = "Gagal baca PDF";
-    showToast("File PDF tidak dapat dibaca.");
+    showToast("Gagal membaca file PDF. Cek Console untuk detailnya.", "error");
   }
 }
 
 function renderPdfPreviewList() {
-  const wrapEl = document.getElementById("pdfPreviewWrapper");
+  const wrapper = document.getElementById("pdfPreviewWrapper");
   const countEl = document.getElementById("pdfPreviewCount");
   const listEl = document.getElementById("pdfPreviewList");
+  if (!wrapper || !countEl || !listEl) return;
 
-  if (!wrapEl || !countEl || !listEl) return;
-
-  if (!parsedPdfCourses.length) {
-    wrapEl.classList.add("hidden");
+  if (parsedPdfBuffer.length === 0) {
+    wrapper.classList.add("hidden");
     listEl.innerHTML = "";
     return;
   }
 
-  wrapEl.classList.remove("hidden");
-  countEl.textContent = `${parsedPdfCourses.length} mata kuliah terdeteksi`;
+  wrapper.classList.remove("hidden");
+  countEl.textContent = `${parsedPdfBuffer.length} mata kuliah terdeteksi`;
 
-  listEl.innerHTML = parsedPdfCourses
+  listEl.innerHTML = parsedPdfBuffer
     .map(
-      (c, idx) => `
-    <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-sageCanvas border border-slate-100 tabular-nums">
-      <div class="min-w-0">
-        <p class="font-bold text-slate-900 truncate">${escapeHtml(c.name)}</p>
-        <p class="text-[10px] text-slate-500">Sem. ${Number(c.sem)} • ${c.code ? escapeHtml(c.code) + " • " : ""}${Number(c.sks)} SKS • Nilai <strong>${escapeHtml(c.grade)}</strong></p>
+      (item, idx) => `
+      <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-sageCanvas border border-slate-100">
+        <div class="min-w-0">
+          <p class="font-bold text-slate-800 truncate">${escapeHtml(item.name)}</p>
+          <p class="text-[10px] text-slate-500">Sem ${item.semester} • ${escapeHtml(
+            item.code || "Tanpa Kode",
+          )} • ${item.sks} SKS</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="px-2 py-0.5 rounded-lg bg-emeraldSoft text-emeraldDark font-extrabold text-[11px]">${
+            item.grade
+          }</span>
+          <button type="button" onclick="removePdfPreviewItem(${idx})" class="text-rose-600 hover:underline text-[10px] font-bold cursor-pointer">Hapus</button>
+        </div>
       </div>
-      <button type="button" onclick="removeParsedPdfItem(${idx})" class="p-1 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0" title="Hapus baris">
-        <i data-lucide="x" class="w-3.5 h-3.5"></i>
-      </button>
-    </div>
-  `,
+    `,
     )
     .join("");
-
-  refreshIcons();
 }
 
-function removeParsedPdfItem(index) {
-  parsedPdfCourses.splice(index, 1);
+function removePdfPreviewItem(index) {
+  parsedPdfBuffer.splice(index, 1);
+  renderPdfPreviewList();
+}
+
+function clearPdfPreview() {
+  parsedPdfBuffer = [];
+  const fileInput = document.getElementById("pdfTranscriptInput");
+  const statusEl = document.getElementById("pdfStatusText");
+  if (fileInput) fileInput.value = "";
+  if (statusEl) statusEl.textContent = "Siap upload";
   renderPdfPreviewList();
 }
 
 async function saveParsedPdfCourses() {
-  if (!parsedPdfCourses.length) {
-    showToast("Tidak ada data PDF untuk disimpan.");
+  if (parsedPdfBuffer.length === 0) {
+    showToast("Tidak ada data PDF untuk disimpan.", "info");
     return;
   }
 
-  const total = parsedPdfCourses.length;
-  for (const c of parsedPdfCourses) {
-    await cloudAddCourse(c);
+  try {
+    setSyncBusy(true, "Menyimpan PDF...");
+    const data = await callApi("bulk_add_courses", {
+      courses: parsedPdfBuffer,
+    });
+    applyWorkspaceData(data);
+    clearPdfPreview();
+    closeKhsModal();
+    renderAll();
+    showToast(
+      `${data.inserted_count || 0} mata kuliah tersimpan ke database.`,
+      "success",
+    );
+  } catch (err) {
+    showToast(err.message || "Gagal menyimpan hasil PDF.", "error");
+  } finally {
+    setSyncBusy(false);
   }
-
-  clearPdfPreview();
-  closeKhsModal();
-  renderAll();
-  showToast(`${total} mata kuliah dari PDF berhasil disimpan ke transkrip!`);
 }
