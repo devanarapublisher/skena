@@ -18,6 +18,7 @@
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+
     <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,10 +26,13 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
+
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+
     <!-- PDF.js untuk baca transkrip PDF di browser -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
     <!-- Custom CSS -->
     <link rel="stylesheet" href="css/style.css" />
 
@@ -51,10 +55,11 @@
       };
     </script>
   </head>
+
   <body
     class="min-h-[100dvh] flex flex-col lg:flex-row bg-sageCanvas text-slate-900"
   >
-    <!-- Wadah Toast -->
+    <!-- WADAH TOAST NOTIFIKASI -->
     <div
       id="toastContainer"
       class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"
@@ -65,29 +70,37 @@
       class="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col lg:justify-between bg-white border-r border-emerald-950/10 p-5 sticky top-0 h-screen"
     >
       <div class="space-y-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
+        <!-- Brand & Semester Aktif -->
+        <div
+          class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
             <div
-              class="w-9 h-9 rounded-2xl bg-emeraldDark text-white flex items-center justify-center font-extrabold text-sm"
+              class="w-9 h-9 rounded-2xl bg-emeraldDark text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm"
             >
               SK
             </div>
-            <div>
-              <p class="text-sm font-extrabold text-slate-900 leading-none">
+            <div class="min-w-0">
+              <p
+                class="text-sm font-extrabold text-slate-900 leading-tight truncate"
+              >
                 StudiKHS
               </p>
-              <span class="text-[11px] font-semibold text-emerald-700"
-                >phpMyAdmin / MySQL</span
+              <span
+                class="block text-[10px] font-semibold text-emerald-700 leading-tight truncate mt-0.5"
               >
+                phpMyAdmin / MySQL
+              </span>
             </div>
           </div>
           <span
             id="sideSemBadge"
-            class="px-2 py-0.5 rounded-lg bg-sageSoft text-emerald-950 text-[11px] font-extrabold tabular-nums"
+            class="px-2 py-1 rounded-lg bg-sageSoft text-emerald-950 text-[10px] font-extrabold tabular-nums shrink-0 whitespace-nowrap"
             >Sem. 1</span
           >
         </div>
 
+        <!-- Navigasi Desktop -->
         <nav class="space-y-1.5" aria-label="Navigasi Desktop">
           <button
             type="button"
@@ -98,6 +111,7 @@
             <i data-lucide="home" class="w-4 h-4"></i>
             <span>Beranda</span>
           </button>
+
           <button
             type="button"
             data-nav="attention"
@@ -114,6 +128,7 @@
               >0</span
             >
           </button>
+
           <button
             type="button"
             data-nav="target"
@@ -123,6 +138,7 @@
             <i data-lucide="target" class="w-4 h-4"></i>
             <span>Simulator Target</span>
           </button>
+
           <button
             type="button"
             data-nav="transcript"
@@ -134,6 +150,7 @@
           </button>
         </nav>
 
+        <!-- Kartu Paket Akun -->
         <div
           class="p-3.5 rounded-2xl bg-sageSoft/75 border border-emerald-900/10 space-y-2.5"
         >
@@ -165,6 +182,7 @@
         </div>
       </div>
 
+      <!-- Footer Sidebar -->
       <div
         class="pt-4 border-t border-slate-100 flex items-center justify-between gap-2"
       >
@@ -186,7 +204,7 @@
           <button
             type="button"
             onclick="openProfileModal()"
-            title="Kode Akses & Profil"
+            title="Kode Akses &amp; Profil"
             class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-emeraldDark cursor-pointer"
           >
             <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
@@ -194,7 +212,7 @@
           <button
             type="button"
             onclick="resetDemoData()"
-            title="Kosongkan Data Transkrip"
+            title="Hapus Semua Nilai"
             class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-rose-50 text-slate-600 hover:text-rose-600 cursor-pointer"
           >
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
@@ -242,7 +260,7 @@
                 <button
                   type="button"
                   onclick="openProfileModal()"
-                  title="Pengaturan Profil & Kode Akses"
+                  title="Pengaturan Profil &amp; Kode Akses"
                   class="flutter-tap p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer shrink-0"
                 >
                   <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
@@ -306,6 +324,7 @@
 
           <!-- HALAMAN 1: BERANDA -->
           <section id="page-home" class="space-y-4">
+            <!-- Hero IPK Kumulatif -->
             <div
               class="hero-emerald-grad rounded-[28px] p-5 sm:p-6 text-white shadow-md space-y-4"
             >
@@ -454,7 +473,7 @@
               </div>
             </div>
 
-            <!-- Grid Tengah -->
+            <!-- Grid Tengah: Aktivitas & Grafik -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div
                 class="lg:col-span-5 soft-card rounded-[28px] p-4 sm:p-5 space-y-3"
@@ -808,9 +827,18 @@
                   <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                   <span>Tambah Matkul</span>
                 </button>
+                <button
+                  type="button"
+                  onclick="resetDemoData()"
+                  class="flutter-tap px-3 py-2 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <span>Hapus Semua Nilai</span>
+                </button>
               </div>
             </div>
 
+            <!-- Filter & Pencarian -->
             <div
               class="soft-card rounded-[24px] p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
             >
@@ -847,6 +875,7 @@
               </div>
             </div>
 
+            <!-- Tabel Transkrip -->
             <div class="soft-card rounded-[28px] overflow-hidden">
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
@@ -869,6 +898,7 @@
               </div>
             </div>
 
+            <!-- Catatan Refleksi Semester -->
             <div class="soft-card rounded-[28px] p-5 space-y-3">
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-sm font-extrabold text-slate-900">
@@ -982,11 +1012,14 @@
           </button>
         </div>
 
+        <!-- Form Input Manual -->
         <div id="manualFormBox" class="space-y-3">
           <input type="hidden" id="editCourseId" value="" />
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+              <label
+                for="inpSem"
+                class="block text-[11px] font-bold text-slate-600 mb-1"
                 >Semester</label
               >
               <input
@@ -999,7 +1032,9 @@
               />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+              <label
+                for="inpCode"
+                class="block text-[11px] font-bold text-slate-600 mb-1"
                 >Kode Matkul</label
               >
               <input
@@ -1010,8 +1045,11 @@
               />
             </div>
           </div>
+
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1"
+            <label
+              for="inpName"
+              class="block text-[11px] font-bold text-slate-600 mb-1"
               >Nama Mata Kuliah</label
             >
             <input
@@ -1021,9 +1059,12 @@
               class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs"
             />
           </div>
+
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+              <label
+                for="inpSks"
+                class="block text-[11px] font-bold text-slate-600 mb-1"
                 >SKS</label
               >
               <input
@@ -1036,7 +1077,9 @@
               />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1"
+              <label
+                for="inpGrade"
+                class="block text-[11px] font-bold text-slate-600 mb-1"
                 >Nilai Huruf</label
               >
               <select
@@ -1056,6 +1099,7 @@
               </select>
             </div>
           </div>
+
           <button
             type="button"
             onclick="saveCourseManual()"
@@ -1065,6 +1109,7 @@
           </button>
         </div>
 
+        <!-- Form Upload PDF & Impor Teks -->
         <div id="importFormBox" class="hidden space-y-3">
           <div
             class="rounded-2xl border-2 border-dashed border-emerald-800/25 bg-sageCanvas p-4 space-y-2"
@@ -1273,7 +1318,7 @@
             class="flutter-tap flex-1 py-2 px-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-            <span>Kosongkan Data</span>
+            <span>Hapus Semua Nilai</span>
           </button>
         </div>
       </div>
@@ -1302,6 +1347,7 @@
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
         </div>
+
         <div class="space-y-3">
           <div>
             <label
@@ -1316,6 +1362,7 @@
               class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-700"
             />
           </div>
+
           <div>
             <label
               for="inpTargetSks"
@@ -1330,6 +1377,7 @@
               class="w-full rounded-2xl border border-slate-200 px-3 py-2 text-xs font-bold tabular-nums focus:outline-none focus:border-emerald-700"
             />
           </div>
+
           <button
             type="button"
             onclick="saveProfileSettings()"
@@ -1339,7 +1387,9 @@
           </button>
 
           <div class="pt-3 border-t border-slate-100 space-y-2">
-            <label class="block text-[11px] font-bold text-slate-600"
+            <label
+              for="syncCodeDisplay"
+              class="block text-[11px] font-bold text-slate-600"
               >Kode Akses Perangkat (MySQL)</label
             >
             <div class="flex gap-1.5">
@@ -1357,6 +1407,7 @@
                 Salin
               </button>
             </div>
+
             <div class="flex gap-1.5 pt-1">
               <input
                 id="inpSwitchSyncCode"
@@ -1377,7 +1428,7 @@
       </div>
     </div>
 
-    <!-- Urutan Script Modular -->
+    <!-- URUTAN SCRIPT MODULAR -->
     <script src="js/config.js"></script>
     <script src="js/state.js"></script>
     <script src="js/api.js"></script>

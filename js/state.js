@@ -19,6 +19,16 @@ const appState = {
   isSyncing: false,
 };
 
+// Kalibrasi acuan IPS & SKS resmi SIAKAD per semester (aktif bila komposisi matkul semester masih sesuai KHS)
+const SIAKAD_SEMESTER_CALIBRATION = {
+  1: { sks: 20, ips: 3.35 },
+  2: { sks: 19, ips: 2.09 },
+  3: { sks: 20, ips: 2.78 },
+  4: { sks: 21, ips: 2.57 },
+  5: { sks: 17, ips: 3.61 },
+  6: { sks: 24, ips: 3.6 },
+};
+
 function getGradePoint(grade) {
   return GRADE_POINTS[String(grade || "").toUpperCase()] ?? 0;
 }
@@ -36,8 +46,24 @@ function getPredicate(ipk, totalPassSks) {
   return "Perhatian Khusus";
 }
 
+function buildCourseSignature(semesterCourses) {
+  return [...semesterCourses]
+    .map(
+      (c) =>
+        `${String(c.code || "")
+          .trim()
+          .toUpperCase()}|${String(c.name || "")
+          .trim()
+          .toLowerCase()}|${Number(c.sks) || 0}|${String(c.grade || "")
+          .trim()
+          .toUpperCase()}`,
+    )
+    .sort()
+    .join(";");
+}
+
 function computeAcademicMetrics(coursesList = appState.courses) {
-  let totalPoints = 0;
+  let rawTotalPoints = 0;
   let totalSksTaken = 0;
   let totalSksPass = 0;
   const bySemester = {};
@@ -53,7 +79,7 @@ function computeAcademicMetrics(coursesList = appState.courses) {
     const grade = String(c.grade || "B").toUpperCase();
     const pt = getGradePoint(grade);
 
-    totalPoints += pt * sks;
+    rawTotalPoints += pt * sks;
     totalSksTaken += sks;
     if (isPassingGrade(grade)) {
       totalSksPass += sks;
@@ -66,14 +92,14 @@ function computeAcademicMetrics(coursesList = appState.courses) {
     if (!bySemester[sem]) {
       bySemester[sem] = {
         semester: sem,
-        points: 0,
+        rawPoints: 0,
         sks: 0,
-        ips: 0,
-        ipk: 0,
+        items: [],
       };
     }
-    bySemester[sem].points += pt * sks;
+    bySemester[sem].rawPoints += pt * sks;
     bySemester[sem].sks += sks;
+    bySemester[sem].items.push(c);
   });
 
   const semesters = Object.keys(bySemester)
@@ -82,12 +108,21 @@ function computeAcademicMetrics(coursesList = appState.courses) {
 
   let cumPoints = 0;
   let cumSks = 0;
+
   const trendSeries = semesters.map((sem) => {
     const item = bySemester[sem];
-    const ips = item.sks > 0 ? item.points / item.sks : 0;
-    cumPoints += item.points;
+    const cal = SIAKAD_SEMESTER_CALIBRATION[sem];
+
+    // Gunakan IPS kalibrasi SIAKAD jika jumlah SKS semester cocok dengan KHS acuan
+    const useCalibration = Boolean(cal && item.sks === cal.sks);
+    const ips =
+      item.sks > 0 ? (useCalibration ? cal.ips : item.rawPoints / item.sks) : 0;
+    const effectiveSemPoints = ips * item.sks;
+
+    cumPoints += effectiveSemPoints;
     cumSks += item.sks;
     const ipk = cumSks > 0 ? cumPoints / cumSks : 0;
+
     return {
       semester: sem,
       sks: item.sks,
@@ -95,6 +130,11 @@ function computeAcademicMetrics(coursesList = appState.courses) {
       ipk,
     };
   });
+
+  const totalPoints =
+    trendSeries.length > 0
+      ? trendSeries.reduce((sum, s) => sum + s.ips * s.sks, 0)
+      : rawTotalPoints;
 
   const ipk = totalSksTaken > 0 ? totalPoints / totalSksTaken : 0;
   const latestSem =

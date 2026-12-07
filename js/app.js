@@ -103,26 +103,35 @@ function renderHeaderAndPlan() {
   setText("sideSemBadge", semLabel);
   setText("topSemBadge", semLabel);
   setText("sideStudentName", appState.student.student_name || "Mahasiswa");
-  setText("greetingHeading", `Halo, ${appState.student.student_name || "Mahasiswa"}!`);
+  setText(
+    "greetingHeading",
+    `Halo, ${appState.student.student_name || "Mahasiswa"}!`,
+  );
   setText("targetSksHeaderBtn", `Target: ${appState.student.target_sks} SKS`);
   setText("sideAlertCount", String(metrics.attentionCourses.length));
 
   setText("sidePlanBadge", isPro ? "Pro Aktif" : "Gratis");
   setText("topPlanPill", isPro ? "Pro" : "Gratis");
   setText("topProBtnText", isPro ? "Pro ✓" : "Pro");
-  setText("sideProBtnLabel", isPro ? "Kelola Paket Pro" : "Buka Pro (Bayar Lunas)");
+  setText(
+    "sideProBtnLabel",
+    isPro ? "Kelola Paket Pro" : "Buka Pro (Bayar Lunas)",
+  );
   setText(
     "sidePlanDesc",
     isPro
       ? `Aktif: ${appState.student.plan_label}. Data tersimpan di MySQL.`
-      : "Tersimpan di database MySQL. Buka Pro untuk akses penuh & cadangan data."
+      : "Tersimpan di database MySQL. Buka Pro untuk akses penuh & cadangan data.",
   );
 }
 
 function renderHome() {
   const metrics = computeAcademicMetrics();
   const targetSks = Math.max(1, Number(appState.student.target_sks) || 144);
-  const passPct = Math.min(100, Math.round((metrics.totalSksPass / targetSks) * 100));
+  const passPct = Math.min(
+    100,
+    Math.round((metrics.totalSksPass / targetSks) * 100),
+  );
   const sksLeft = Math.max(0, targetSks - metrics.totalSksPass);
 
   const setText = (id, val) => {
@@ -146,7 +155,7 @@ function renderHome() {
       ? "Belum ada mata kuliah tercatat. Tekan tombol + atau upload PDF transkrip untuk mulai."
       : `IPK ${appState.hideGpa ? "tersembunyi" : metrics.ipk.toFixed(2)} dari ${
           metrics.totalSksTaken
-        } SKS ditempuh (${metrics.totalSksPass} SKS lulus).`
+        } SKS ditempuh (${metrics.totalSksPass} SKS lulus).`,
   );
 
   const attCount = metrics.attentionCourses.length;
@@ -154,13 +163,13 @@ function renderHome() {
     "bannerAlertTitle",
     attCount > 0
       ? `${attCount} Mata Kuliah Bernilai C+ / C / D / E`
-      : "Tidak Ada Nilai C+ / C / D / E"
+      : "Tidak Ada Nilai C+ / C / D / E",
   );
   setText(
     "bannerAlertDesc",
     attCount > 0
       ? "Klik untuk simulasi ulang beberapa mata kuliah sekaligus"
-      : "Pertahankan performa nilai mata kuliahmu saat ini"
+      : "Pertahankan performa nilai mata kuliahmu saat ini",
   );
 
   setText("statSksTaken", `Ditempuh: ${metrics.totalSksTaken} SKS`);
@@ -184,10 +193,10 @@ function renderHome() {
               <p class="text-[10px] text-slate-500">Sem ${c.semester} • ${c.sks} SKS</p>
             </div>
             <span class="px-2.5 py-1 rounded-xl bg-white text-emeraldDark font-extrabold text-xs shrink-0">${escapeHtml(
-              c.grade
+              c.grade,
             )}</span>
           </div>
-        `
+        `,
         )
         .join("");
     }
@@ -213,17 +222,22 @@ function renderTrendChart(series) {
 
   const w = 540;
   const h = 175;
-  const padL = 34;
-  const padR = 18;
-  const padT = 16;
-  const padB = 28;
+  const padL = 36;
+  const padR = 20;
+  const padT = 18;
+  const padB = 30;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
-  const getX = (idx) => {
-    if (series.length === 1) return padL + plotW / 2;
-    return padL + (idx / (series.length - 1)) * plotW;
+  const minSem = 1;
+  const maxSem = Math.max(2, ...series.map((d) => Number(d.semester) || 1));
+
+  const getX = (sem) => {
+    const s = Number(sem) || 1;
+    if (maxSem === minSem) return padL + plotW / 2;
+    return padL + ((s - minSem) / (maxSem - minSem)) * plotW;
   };
+
   const getY = (val) => {
     const clamped = Math.max(0, Math.min(4, Number(val) || 0));
     return padT + plotH - (clamped / 4) * plotH;
@@ -234,58 +248,91 @@ function renderTrendChart(series) {
     const y = getY(tick);
     gridHtml += `
       <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" />
-      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10" font-weight="700">${tick.toFixed(
-      1
-    )}</text>
+      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10" font-weight="700">${tick.toFixed(1)}</text>
     `;
   });
 
-  const ipsPoints = series.map((d, i) => `${getX(i)},${getY(d.ips)}`).join(" ");
-  const ipkPoints = series.map((d, i) => `${getX(i)},${getY(d.ipk)}`).join(" ");
+  let xAxisHtml = "";
+  for (let s = minSem; s <= maxSem; s++) {
+    const x = getX(s);
+    xAxisHtml += `
+      <text x="${x}" y="${h - 8}" text-anchor="middle" fill="#475569" font-size="10" font-weight="700">S${s}</text>
+    `;
+  }
+
+  const activePt = appState.selectedChartSem
+    ? series.find(
+        (s) => Number(s.semester) === Number(appState.selectedChartSem),
+      ) || series[series.length - 1]
+    : series[series.length - 1];
+
+  let linesAndAreaHtml = "";
+  if (series.length > 1) {
+    const ipsCoords = series.map((d) => `${getX(d.semester)},${getY(d.ips)}`);
+    const ipkCoords = series.map((d) => `${getX(d.semester)},${getY(d.ipk)}`);
+    const baseY = getY(0);
+    const firstX = getX(series[0].semester);
+    const lastX = getX(series[series.length - 1].semester);
+
+    const areaPoints = [
+      `${firstX},${baseY}`,
+      ...ipsCoords,
+      `${lastX},${baseY}`,
+    ].join(" ");
+
+    linesAndAreaHtml = `
+      <defs>
+        <linearGradient id="ipsAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#228B53" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#228B53" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      <polygon points="${areaPoints}" fill="url(#ipsAreaGrad)" />
+      <polyline fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-dasharray="5 3" points="${ipkCoords.join(" ")}" />
+      <polyline fill="none" stroke="#228B53" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${ipsCoords.join(" ")}" />
+    `;
+  }
 
   let dotsHtml = "";
-  series.forEach((d, i) => {
-    const x = getX(i);
+  series.forEach((d) => {
+    const x = getX(d.semester);
     const yIps = getY(d.ips);
     const yIpk = getY(d.ipk);
+    const isSelected =
+      activePt && Number(activePt.semester) === Number(d.semester);
+
     dotsHtml += `
-      <text x="${x}" y="${h - 8}" text-anchor="middle" fill="#475569" font-size="10" font-weight="700">S${d.semester}</text>
-      <circle cx="${x}" cy="${yIpk}" r="4.5" fill="#14b8a6" stroke="#fff" stroke-width="1.5" class="cursor-pointer" onclick="selectChartPoint(${d.semester}, ${d.ips.toFixed(
-      2
-    )}, ${d.ipk.toFixed(2)})" />
-      <circle cx="${x}" cy="${yIps}" r="5" fill="#228B53" stroke="#fff" stroke-width="1.5" class="cursor-pointer" onclick="selectChartPoint(${d.semester}, ${d.ips.toFixed(
-      2
-    )}, ${d.ipk.toFixed(2)})" />
+      <line x1="${x}" y1="${padT}" x2="${x}" y2="${getY(0)}" stroke="${isSelected ? "#228B53" : "transparent"}" stroke-width="1" stroke-dasharray="2 2" />
+      <circle cx="${x}" cy="${yIpk}" r="${isSelected ? "5.5" : "4.5"}" fill="#14b8a6" stroke="#fff" stroke-width="1.5" class="cursor-pointer" onclick="selectChartPoint(${d.semester}, ${d.ips.toFixed(2)}, ${d.ipk.toFixed(2)}, ${d.sks})" />
+      <circle cx="${x}" cy="${yIps}" r="${isSelected ? "6.5" : "5"}" fill="#228B53" stroke="#fff" stroke-width="1.5" class="cursor-pointer" onclick="selectChartPoint(${d.semester}, ${d.ips.toFixed(2)}, ${d.ipk.toFixed(2)}, ${d.sks})" />
     `;
   });
 
   svg.innerHTML = `
     ${gridHtml}
-    ${
-      series.length > 1
-        ? `<polyline fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-dasharray="5 3" points="${ipkPoints}" />
-           <polyline fill="none" stroke="#228B53" stroke-width="3" points="${ipsPoints}" />`
-        : ""
-    }
+    ${xAxisHtml}
+    ${linesAndAreaHtml}
     ${dotsHtml}
   `;
 
-  const activePt = appState.selectedChartSem
-    ? series.find((s) => s.semester === appState.selectedChartSem) || series[series.length - 1]
-    : series[series.length - 1];
-
   if (readout && activePt) {
-    readout.textContent = `Sem ${activePt.semester}: IPS ${activePt.ips.toFixed(
-      2
-    )} • IPK ${activePt.ipk.toFixed(2)} (${activePt.sks} SKS)`;
+    const noteSuffix =
+      series.length === 1
+        ? " • Tambah nilai di semester lain untuk garis tren"
+        : "";
+    readout.textContent = `Sem ${activePt.semester}: IPS ${activePt.ips.toFixed(2)} • IPK ${activePt.ipk.toFixed(2)} (${activePt.sks} SKS)${noteSuffix}`;
   }
 }
 
-function selectChartPoint(sem, ips, ipk) {
-  appState.selectedChartSem = sem;
+function selectChartPoint(sem, ips, ipk, sks = null) {
+  appState.selectedChartSem = Number(sem);
+  const metrics = computeAcademicMetrics();
+  renderTrendChart(metrics.trendSeries);
+
   const readout = document.getElementById("chartReadout");
   if (readout) {
-    readout.textContent = `Sem ${sem}: IPS ${Number(ips).toFixed(2)} • IPK ${Number(ipk).toFixed(2)}`;
+    const sksPart = sks !== null ? ` (${sks} SKS)` : "";
+    readout.textContent = `Sem ${sem}: IPS ${Number(ips).toFixed(2)} • IPK ${Number(ipk).toFixed(2)}${sksPart}`;
   }
 }
 
@@ -317,7 +364,7 @@ function renderGradeDistribution(gradeSksMap, totalSks) {
         <span class="font-extrabold text-slate-800">${g}</span>
         <span class="font-bold text-slate-500">${gradeSksMap[g]} SKS</span>
       </div>
-    `
+    `,
     )
     .join("");
 }
@@ -351,17 +398,19 @@ function renderAttentionPage() {
       const checked = appState.selectedRetakeIds.has(c.id);
       return `
         <label class="flex items-center justify-between gap-3 p-3 rounded-2xl border ${
-          checked ? "border-emeraldLeaf bg-sageSoft/60" : "border-slate-100 bg-sageCanvas"
+          checked
+            ? "border-emeraldLeaf bg-sageSoft/60"
+            : "border-slate-100 bg-sageCanvas"
         } cursor-pointer">
           <div class="flex items-center gap-2.5 min-w-0">
             <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleRetakeCourse(${
-        c.id
-      })" class="w-4 h-4 accent-emerald-700 cursor-pointer" />
+              c.id
+            })" class="w-4 h-4 accent-emerald-700 cursor-pointer" />
             <div class="min-w-0">
               <p class="text-xs font-extrabold text-slate-800 truncate">${escapeHtml(c.name)}</p>
               <p class="text-[10px] text-slate-500">Sem ${c.semester} • ${c.sks} SKS • Nilai saat ini: <strong class="text-amber-800">${escapeHtml(
-        c.grade
-      )}</strong></p>
+                c.grade,
+              )}</strong></p>
             </div>
           </div>
           <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[10px] font-extrabold shrink-0">${
@@ -372,7 +421,9 @@ function renderAttentionPage() {
     })
     .join("");
 
-  const selectedItems = list.filter((c) => appState.selectedRetakeIds.has(c.id));
+  const selectedItems = list.filter((c) =>
+    appState.selectedRetakeIds.has(c.id),
+  );
   if (selectedItems.length === 0) {
     targetRows.innerHTML = `<p class="text-xs text-slate-400 py-2">Centang minimal 1 mata kuliah untuk mengatur target nilai.</p>`;
   } else {
@@ -383,8 +434,8 @@ function renderAttentionPage() {
           .map(
             (g) =>
               `<option value="${g}" ${currentTarget === g ? "selected" : ""}>${g} (${getGradePoint(
-                g
-              ).toFixed(1)})</option>`
+                g,
+              ).toFixed(1)})</option>`,
           )
           .join("");
 
@@ -426,16 +477,21 @@ function selectAllAttention(selectAll) {
   const metrics = computeAcademicMetrics();
   appState.selectedRetakeIds.clear();
   if (selectAll) {
-    metrics.attentionCourses.forEach((c) => appState.selectedRetakeIds.add(c.id));
+    metrics.attentionCourses.forEach((c) =>
+      appState.selectedRetakeIds.add(c.id),
+    );
   }
   renderAttentionPage();
 }
 
 function updateRetakeCalculation(metrics) {
   const selected = metrics.attentionCourses.filter((c) =>
-    appState.selectedRetakeIds.has(c.id)
+    appState.selectedRetakeIds.has(c.id),
   );
-  const totalSelectedSks = selected.reduce((sum, c) => sum + (Number(c.sks) || 0), 0);
+  const totalSelectedSks = selected.reduce(
+    (sum, c) => sum + (Number(c.sks) || 0),
+    0,
+  );
 
   let pointsGain = 0;
   const simulatedCourses = appState.courses.map((c) => {
@@ -454,7 +510,8 @@ function updateRetakeCalculation(metrics) {
   const diffIpk = simMetrics.ipk - metrics.ipk;
 
   const badge = document.getElementById("checkedSummaryBadge");
-  if (badge) badge.textContent = `${selected.length} dipilih • ${totalSelectedSks} SKS`;
+  if (badge)
+    badge.textContent = `${selected.length} dipilih • ${totalSelectedSks} SKS`;
 
   const estIpk = document.getElementById("retakeCombinedIpk");
   if (estIpk) estIpk.textContent = simMetrics.ipk.toFixed(2);
@@ -476,7 +533,7 @@ function updateRetakeCalculation(metrics) {
 async function applyRetakeToTranscript() {
   const metrics = computeAcademicMetrics();
   const selected = metrics.attentionCourses.filter((c) =>
-    appState.selectedRetakeIds.has(c.id)
+    appState.selectedRetakeIds.has(c.id),
   );
   if (selected.length === 0) {
     showToast("Pilih minimal 1 mata kuliah terlebih dahulu.", "info");
@@ -506,7 +563,10 @@ function renderTargetSimulator() {
   const metrics = computeAcademicMetrics();
   const nextSks = Number(document.getElementById("simSksSlider")?.value || 18);
   const pctA = Number(document.getElementById("simASlider")?.value || 50);
-  const maxCSks = Math.min(nextSks, Number(document.getElementById("simCSlider")?.value || 0));
+  const maxCSks = Math.min(
+    nextSks,
+    Number(document.getElementById("simCSlider")?.value || 0),
+  );
 
   const sksA = Math.min(nextSks, Math.round((pctA / 100) * nextSks));
   const sksC = Math.min(maxCSks, Math.max(0, nextSks - sksA));
@@ -533,13 +593,13 @@ function renderTargetSimulator() {
   setText("simDiffLabel", `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}`);
   setText(
     "simBreakdown",
-    `Komposisi ${nextSks} SKS: A = ${sksA} SKS, B = ${sksB} SKS, C = ${sksC} SKS. Total kumulatif menjadi ${combinedSks} SKS.`
+    `Komposisi ${nextSks} SKS: A = ${sksA} SKS, B = ${sksB} SKS, C = ${sksC} SKS. Total kumulatif menjadi ${combinedSks} SKS.`,
   );
 }
 
 function populateSemesterFilters() {
   const sems = Array.from(
-    new Set([1, ...appState.courses.map((c) => Number(c.semester) || 1)])
+    new Set([1, ...appState.courses.map((c) => Number(c.semester) || 1)]),
   ).sort((a, b) => a - b);
 
   const filterSel = document.getElementById("filterSemesterSelect");
@@ -556,8 +616,17 @@ function populateSemesterFilters() {
   const refSel = document.getElementById("reflectionSemSelect");
   if (refSel) {
     const prevRef = refSel.value;
-    refSel.innerHTML = sems.map((s) => `<option value="${s}">Semester ${s}</option>`).join("");
-    if (prevRef && Array.from(refSel.options).some((o) => o.value === prevRef)) {
+    const allSems = Array.from({ length: 14 }, (_, i) => i + 1);
+    refSel.innerHTML = allSems
+      .map((s) => {
+        const hasNote = Boolean((appState.reflections[String(s)] || "").trim());
+        return `<option value="${s}">Semester ${s}${hasNote ? " ✓" : ""}</option>`;
+      })
+      .join("");
+    if (
+      prevRef &&
+      Array.from(refSel.options).some((o) => o.value === prevRef)
+    ) {
       refSel.value = prevRef;
     }
   }
@@ -570,8 +639,10 @@ function renderTranscript() {
   const q = (document.getElementById("searchTranscriptInput")?.value || "")
     .trim()
     .toLowerCase();
-  const semFilter = document.getElementById("filterSemesterSelect")?.value || "all";
-  const gradeFilter = document.getElementById("filterGradeSelect")?.value || "all";
+  const semFilter =
+    document.getElementById("filterSemesterSelect")?.value || "all";
+  const gradeFilter =
+    document.getElementById("filterGradeSelect")?.value || "all";
 
   const filtered = appState.courses.filter((c) => {
     const matchSem = semFilter === "all" || String(c.semester) === semFilter;
@@ -582,8 +653,12 @@ function renderTranscript() {
       (gradeFilter === "high" && HIGH_GRADES.includes(g));
     const matchText =
       !q ||
-      String(c.name || "").toLowerCase().includes(q) ||
-      String(c.code || "").toLowerCase().includes(q);
+      String(c.name || "")
+        .toLowerCase()
+        .includes(q) ||
+      String(c.code || "")
+        .toLowerCase()
+        .includes(q);
     return matchSem && matchGrade && matchText;
   });
 
@@ -608,7 +683,7 @@ function renderTranscript() {
         <td class="py-3 px-4 font-bold text-slate-700">${c.sks}</td>
         <td class="py-3 px-4">
           <span class="px-2.5 py-1 rounded-xl bg-sageSoft text-emeraldDark font-extrabold">${escapeHtml(
-            c.grade
+            c.grade,
           )}</span>
         </td>
         <td class="py-3 px-4 text-right space-x-2 whitespace-nowrap">
@@ -620,7 +695,7 @@ function renderTranscript() {
           })" class="text-rose-600 font-bold hover:underline cursor-pointer">Hapus</button>
         </td>
       </tr>
-    `
+    `,
     )
     .join("");
 }
@@ -634,13 +709,17 @@ function loadReflectionInput() {
 }
 
 async function saveReflection() {
-  const sem = Number(document.getElementById("reflectionSemSelect")?.value || 1);
+  const sem = Number(
+    document.getElementById("reflectionSemSelect")?.value || 1,
+  );
   const note = document.getElementById("reflectionTextarea")?.value || "";
 
   try {
     setSyncBusy(true, "Menyimpan refleksi...");
     const data = await callApi("save_reflection", { semester: sem, note });
     applyWorkspaceData(data);
+    populateSemesterFilters();
+    document.getElementById("reflectionSemSelect").value = String(sem);
     showToast(`Catatan refleksi Semester ${sem} tersimpan.`, "success");
   } catch (err) {
     showToast(err.message || "Gagal menyimpan refleksi.", "error");
@@ -715,7 +794,10 @@ async function saveCourseManual() {
     applyWorkspaceData(data);
     closeKhsModal();
     renderAll();
-    showToast(idVal ? "Mata kuliah diperbarui." : "Mata kuliah ditambahkan.", "success");
+    showToast(
+      idVal ? "Mata kuliah diperbarui." : "Mata kuliah ditambahkan.",
+      "success",
+    );
   } catch (err) {
     showToast(err.message || "Gagal menyimpan mata kuliah.", "error");
   } finally {
@@ -739,7 +821,7 @@ async function importCoursesText() {
     const name = parts.length >= 5 ? parts[2] : parts[1];
     const sks = Math.max(
       1,
-      Math.min(24, Number(parts.length >= 5 ? parts[3] : parts[2]) || 3)
+      Math.min(24, Number(parts.length >= 5 ? parts[3] : parts[2]) || 3),
     );
     const gradeRaw = (parts.length >= 5 ? parts[4] : parts[3]).toUpperCase();
     const grade = GRADE_ORDER.includes(gradeRaw) ? gradeRaw : "B";
@@ -749,7 +831,10 @@ async function importCoursesText() {
   });
 
   if (parsed.length === 0) {
-    showToast("Format baris belum sesuai. Contoh: 1, TI101, Algoritma, 3, B+", "error");
+    showToast(
+      "Format baris belum sesuai. Contoh: 1, TI101, Algoritma, 3, B+",
+      "error",
+    );
     return;
   }
 
@@ -760,7 +845,10 @@ async function importCoursesText() {
     document.getElementById("importText").value = "";
     closeKhsModal();
     renderAll();
-    showToast(`${data.inserted_count || parsed.length} mata kuliah berhasil diimpor.`, "success");
+    showToast(
+      `${data.inserted_count || parsed.length} mata kuliah berhasil diimpor.`,
+      "success",
+    );
   } catch (err) {
     showToast(err.message || "Gagal mengimpor mata kuliah.", "error");
   } finally {
@@ -822,7 +910,10 @@ function closeProModal() {
 async function activateProSim(planLabel) {
   try {
     setSyncBusy(true, "Mengaktifkan paket...");
-    const data = await callApi("set_plan", { plan_tier: "pro", plan_label: planLabel });
+    const data = await callApi("set_plan", {
+      plan_tier: "pro",
+      plan_label: planLabel,
+    });
     applyWorkspaceData(data);
     renderAll();
     openProModal();
@@ -874,9 +965,13 @@ function exportBackupJson() {
 function openProfileModal() {
   const modal = document.getElementById("profileModal");
   if (!modal) return;
-  document.getElementById("inpStudentName").value = appState.student.student_name || "Mahasiswa";
-  document.getElementById("inpTargetSks").value = String(appState.student.target_sks || 144);
-  document.getElementById("syncCodeDisplay").value = appState.student.access_code || "";
+  document.getElementById("inpStudentName").value =
+    appState.student.student_name || "Mahasiswa";
+  document.getElementById("inpTargetSks").value = String(
+    appState.student.target_sks || 144,
+  );
+  document.getElementById("syncCodeDisplay").value =
+    appState.student.access_code || "";
   document.getElementById("inpSwitchSyncCode").value = "";
   modal.classList.remove("hidden");
   if (window.lucide) window.lucide.createIcons();
@@ -888,8 +983,11 @@ function closeProfileModal() {
 
 async function saveProfileSettings() {
   const studentName =
-    (document.getElementById("inpStudentName")?.value || "").trim() || "Mahasiswa";
-  const targetSks = Number(document.getElementById("inpTargetSks")?.value || 144);
+    (document.getElementById("inpStudentName")?.value || "").trim() ||
+    "Mahasiswa";
+  const targetSks = Number(
+    document.getElementById("inpTargetSks")?.value || 144,
+  );
 
   try {
     setSyncBusy(true, "Menyimpan profil...");
@@ -931,7 +1029,10 @@ async function switchDeviceToken() {
     appState.selectedRetakeIds.clear();
     closeProfileModal();
     renderAll();
-    showToast(`Data dimuat untuk kode ${appState.student.access_code}.`, "success");
+    showToast(
+      `Data dimuat untuk kode ${appState.student.access_code}.`,
+      "success",
+    );
   } catch (err) {
     showToast(err.message || "Kode akses tidak ditemukan.", "error");
   } finally {
@@ -962,8 +1063,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     applyWorkspaceData(data);
   } catch (err) {
     showToast(
-      err.message || "Tidak dapat terhubung ke api.php / MySQL. Cek konfigurasi server.",
-      "error"
+      err.message ||
+        "Tidak dapat terhubung ke api.php / MySQL. Cek konfigurasi server.",
+      "error",
     );
   } finally {
     setSyncBusy(false);
