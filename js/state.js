@@ -1,165 +1,127 @@
 const appState = {
   student: {
-    access_code: "",
-    student_name: "Mahasiswa",
+    student_name: "",
+    email: "",
+    phone: "",
     nim_or_note: "",
     target_sks: 144,
     plan_tier: "trial",
-    plan_label: "Gratis / Uji Coba",
-    is_active: true,
+    plan_label: "Gratis",
   },
   courses: [],
   reflections: {},
+  activeSemester: 1,
   activePage: localStorage.getItem(STORAGE_KEYS.ACTIVE_PAGE) || "home",
   hideGpa: localStorage.getItem(STORAGE_KEYS.HIDE_GPA) === "1",
-  selectedRetakeIds: new Set(),
-  retakeTargetGrades: {},
-  selectedChartSem: null,
-  quoteIndex: 0,
-  isSyncing: false,
+  retakeDrafts: {},
 };
 
-// Kalibrasi acuan IPS & SKS resmi SIAKAD per semester (aktif bila komposisi matkul semester masih sesuai KHS)
-const SIAKAD_SEMESTER_CALIBRATION = {
-  1: { sks: 20, ips: 3.35 },
-  2: { sks: 19, ips: 2.09 },
-  3: { sks: 20, ips: 2.78 },
-  4: { sks: 21, ips: 2.57 },
-  5: { sks: 17, ips: 3.61 },
-  6: { sks: 24, ips: 3.6 },
-};
-
-function getGradePoint(grade) {
-  return GRADE_POINTS[String(grade || "").toUpperCase()] ?? 0;
+function hasCourseData() {
+  return Array.isArray(appState.courses) && appState.courses.length > 0;
 }
 
-function isPassingGrade(grade) {
-  return String(grade || "").toUpperCase() !== "E";
+function formatGpaValue(value, hasData = true) {
+  if (appState.hideGpa) return "•••";
+  if (
+    !hasData ||
+    value === null ||
+    value === undefined ||
+    Number.isNaN(Number(value))
+  ) {
+    return "-";
+  }
+  return Number(value).toFixed(2);
 }
 
-function getPredicate(ipk, totalPassSks) {
-  if (totalPassSks === 0) return "Belum Ada Nilai";
-  if (ipk >= 3.51) return "Dengan Pujian / Sangat Memuaskan";
-  if (ipk >= 3.01) return "Sangat Memuaskan";
-  if (ipk >= 2.76) return "Memuaskan";
-  if (ipk >= 2.0) return "Cukup / Perlu Evaluasi";
-  return "Perhatian Khusus";
-}
+function calculateGpaFromCourses(list) {
+  const arr = Array.isArray(list) ? list : [];
+  let totalSks = 0;
+  let totalPoints = 0;
 
-function buildCourseSignature(semesterCourses) {
-  return [...semesterCourses]
-    .map(
-      (c) =>
-        `${String(c.code || "")
-          .trim()
-          .toUpperCase()}|${String(c.name || "")
-          .trim()
-          .toLowerCase()}|${Number(c.sks) || 0}|${String(c.grade || "")
-          .trim()
-          .toUpperCase()}`,
-    )
-    .sort()
-    .join(";");
-}
-
-function computeAcademicMetrics(coursesList = appState.courses) {
-  let rawTotalPoints = 0;
-  let totalSksTaken = 0;
-  let totalSksPass = 0;
-  const bySemester = {};
-  const gradeSksMap = {};
-
-  GRADE_ORDER.forEach((g) => {
-    gradeSksMap[g] = 0;
+  arr.forEach((c) => {
+    const sks = Math.max(0, Number(c.sks || 0));
+    const grade = String(c.grade || "").toUpperCase();
+    const point = grade in GRADE_POINTS ? GRADE_POINTS[grade] : 0;
+    totalSks += sks;
+    totalPoints += sks * point;
   });
 
-  coursesList.forEach((c) => {
-    const sem = Number(c.semester) || 1;
-    const sks = Math.max(1, Number(c.sks) || 0);
-    const grade = String(c.grade || "B").toUpperCase();
-    const pt = getGradePoint(grade);
-
-    rawTotalPoints += pt * sks;
-    totalSksTaken += sks;
-    if (isPassingGrade(grade)) {
-      totalSksPass += sks;
-    }
-
-    if (gradeSksMap[grade] !== undefined) {
-      gradeSksMap[grade] += sks;
-    }
-
-    if (!bySemester[sem]) {
-      bySemester[sem] = {
-        semester: sem,
-        rawPoints: 0,
-        sks: 0,
-        items: [],
-      };
-    }
-    bySemester[sem].rawPoints += pt * sks;
-    bySemester[sem].sks += sks;
-    bySemester[sem].items.push(c);
-  });
-
-  const semesters = Object.keys(bySemester)
-    .map(Number)
-    .sort((a, b) => a - b);
-
-  let cumPoints = 0;
-  let cumSks = 0;
-
-  const trendSeries = semesters.map((sem) => {
-    const item = bySemester[sem];
-    const cal = SIAKAD_SEMESTER_CALIBRATION[sem];
-
-    // Gunakan IPS kalibrasi SIAKAD jika jumlah SKS semester cocok dengan KHS acuan
-    const useCalibration = Boolean(cal && item.sks === cal.sks);
-    const ips =
-      item.sks > 0 ? (useCalibration ? cal.ips : item.rawPoints / item.sks) : 0;
-    const effectiveSemPoints = ips * item.sks;
-
-    cumPoints += effectiveSemPoints;
-    cumSks += item.sks;
-    const ipk = cumSks > 0 ? cumPoints / cumSks : 0;
-
-    return {
-      semester: sem,
-      sks: item.sks,
-      ips,
-      ipk,
-    };
-  });
-
-  const totalPoints =
-    trendSeries.length > 0
-      ? trendSeries.reduce((sum, s) => sum + s.ips * s.sks, 0)
-      : rawTotalPoints;
-
-  const ipk = totalSksTaken > 0 ? totalPoints / totalSksTaken : 0;
-  const latestSem =
-    trendSeries.length > 0 ? trendSeries[trendSeries.length - 1] : null;
-  const latestIps = latestSem ? latestSem.ips : 0;
-  const latestSemesterNum = latestSem ? latestSem.semester : 1;
-
-  // Prioritas: nilai huruf terendah dulu, lalu SKS terbesar
-  const attentionCourses = coursesList
-    .filter((c) => LOW_GRADES.includes(String(c.grade || "").toUpperCase()))
-    .sort((a, b) => {
-      const pDiff = getGradePoint(a.grade) - getGradePoint(b.grade);
-      if (pDiff !== 0) return pDiff;
-      return (Number(b.sks) || 0) - (Number(a.sks) || 0);
-    });
+  const hasData = arr.length > 0 && totalSks > 0;
+  const gpa = hasData ? totalPoints / totalSks : null;
 
   return {
-    ipk,
-    latestIps,
-    latestSemesterNum,
-    totalPoints,
-    totalSksTaken,
-    totalSksPass,
-    trendSeries,
-    gradeSksMap,
-    attentionCourses,
+    sks: totalSks,
+    points: totalPoints,
+    gpa,
+    hasData,
   };
+}
+
+function getCumulativeSummary() {
+  return calculateGpaFromCourses(appState.courses);
+}
+
+function getSemesterSummary(semester) {
+  const semNum = Number(semester || 1);
+  const filtered = (appState.courses || []).filter(
+    (c) => Number(c.semester || 1) === semNum
+  );
+  return calculateGpaFromCourses(filtered);
+}
+
+function getAvailableSemesters() {
+  const set = new Set([1, Number(appState.activeSemester || 1)]);
+  (appState.courses || []).forEach((c) => {
+    set.add(Math.max(1, Number(c.semester || 1)));
+  });
+  return Array.from(set).sort((a, b) => a - b);
+}
+
+// Perlu Perhatian = khusus nilai C atau E (semua semester), urut dari dampak terbesar + hitung kumulatif berurutan
+function getAttentionCourses() {
+  const attentionGrades = new Set(["C", "E"]);
+  const baseSummary = getCumulativeSummary();
+  const basePoints = baseSummary.hasData ? baseSummary.points : 0;
+  const totalSks = Math.max(1, baseSummary.sks);
+  const targetPoint = GRADE_POINTS["A"] ?? 4.0;
+
+  const rawItems = (appState.courses || [])
+    .filter((c) => attentionGrades.has(String(c.grade || "").toUpperCase()))
+    .map((c) => {
+      const sks = Math.max(0, Number(c.sks || 0));
+      const oldGrade = String(c.grade || "").toUpperCase();
+      const oldPoint = oldGrade in GRADE_POINTS ? GRADE_POINTS[oldGrade] : 0;
+      const pointGain = sks * (targetPoint - oldPoint);
+
+      return {
+        ...c,
+        grade: oldGrade,
+        sks,
+        pointGain,
+      };
+    });
+
+  rawItems.sort((a, b) => {
+    if (b.pointGain !== a.pointGain) return b.pointGain - a.pointGain;
+    if (Number(a.semester || 1) !== Number(b.semester || 1)) {
+      return Number(a.semester || 1) - Number(b.semester || 1);
+    }
+    return Number(b.sks || 0) - Number(a.sks || 0);
+  });
+
+  // Hitung kenaikan IPK secara kumulatif / berurutan dari #1 ke #N
+  let runningPoints = basePoints;
+  return rawItems.map((item) => {
+    const prevGpa = baseSummary.hasData ? runningPoints / totalSks : 0;
+    runningPoints += item.pointGain;
+    const nextGpa = baseSummary.hasData ? runningPoints / totalSks : 0;
+    const deltaGpa = Math.max(0, nextGpa - prevGpa);
+
+    return {
+      ...item,
+      prevGpa,
+      newGpaIfRetaken: nextGpa,
+      deltaGpa,
+    };
+  });
 }

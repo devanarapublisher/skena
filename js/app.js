@@ -1,1074 +1,1094 @@
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+function normalizeCourseName(name = "") {
+  return String(name).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-function showToast(message, type = "info") {
-  const container = document.getElementById("toastContainer");
-  if (!container) return;
-
-  const palette = {
-    success: "bg-emeraldDark text-white border-emerald-950",
-    error: "bg-rose-700 text-white border-rose-900",
-    info: "bg-slate-900 text-white border-slate-800",
-  };
-
-  const toast = document.createElement("div");
-  toast.className = `pointer-events-auto rounded-2xl border px-4 py-3 text-xs font-bold shadow-lg flex items-center justify-between gap-3 ${
-    palette[type] || palette.info
-  }`;
-  toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-  container.appendChild(toast);
-
-  setTimeout(() => {
-    toast.style.opacity = "0";
-    toast.style.transition = "opacity 0.2s ease";
-    setTimeout(() => toast.remove(), 200);
-  }, 2800);
+function getGradePoint(grade) {
+  const up = String(grade || "").toUpperCase();
+  return typeof GRADE_POINTS !== "undefined" &&
+    Object.prototype.hasOwnProperty.call(GRADE_POINTS, up)
+    ? GRADE_POINTS[up]
+    : 0;
 }
 
-function setSyncBusy(busy, label = "MySQL Terhubung") {
-  appState.isSyncing = busy;
-  const sideText = document.getElementById("syncStatusText");
-  if (sideText) {
-    sideText.textContent = busy ? label : "MySQL Terhubung";
-  }
+function getRetakePairKey(oldCourse, newCourse) {
+  return `${Number(oldCourse.id)}->${Number(newCourse.id)}`;
 }
 
-function applyWorkspaceData(data) {
-  if (data.student) {
-    appState.student = { ...appState.student, ...data.student };
-  }
-  if (Array.isArray(data.courses)) {
-    appState.courses = data.courses;
-  }
-  if (data.reflections && typeof data.reflections === "object") {
-    appState.reflections = data.reflections;
-  }
-}
-
-function switchPage(pageName) {
-  const validPages = ["home", "attention", "target", "transcript"];
-  const target = validPages.includes(pageName) ? pageName : "home";
-  appState.activePage = target;
-  localStorage.setItem(STORAGE_KEYS.ACTIVE_PAGE, target);
-
-  validPages.forEach((p) => {
-    const sec = document.getElementById(`page-${p}`);
-    if (sec) sec.classList.toggle("hidden", p !== target);
-  });
-
-  document.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.nav === target);
-  });
-
-  if (target === "attention") renderAttentionPage();
-  if (target === "target") renderTargetSimulator();
-  if (target === "transcript") {
-    populateSemesterFilters();
-    renderTranscript();
-    loadReflectionInput();
-  }
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function toggleGpaVisibility() {
-  appState.hideGpa = !appState.hideGpa;
-  localStorage.setItem(STORAGE_KEYS.HIDE_GPA, appState.hideGpa ? "1" : "0");
-  renderHome();
-  if (window.lucide) window.lucide.createIcons();
-}
-
-function rotateQuote() {
-  appState.quoteIndex = (appState.quoteIndex + 1) % MOTIVATIONAL_QUOTES.length;
-  const qEl = document.getElementById("quoteText");
-  if (qEl) qEl.textContent = MOTIVATIONAL_QUOTES[appState.quoteIndex];
-}
-
-function renderHeaderAndPlan() {
-  const metrics = computeAcademicMetrics();
-  const semLabel = `Sem. ${metrics.latestSemesterNum}`;
-  const isPro = appState.student.plan_tier === "pro";
-
-  const setText = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
-
-  setText("sideSemBadge", semLabel);
-  setText("topSemBadge", semLabel);
-  setText("sideStudentName", appState.student.student_name || "Mahasiswa");
-  setText(
-    "greetingHeading",
-    `Halo, ${appState.student.student_name || "Mahasiswa"}!`,
-  );
-  setText("targetSksHeaderBtn", `Target: ${appState.student.target_sks} SKS`);
-  setText("sideAlertCount", String(metrics.attentionCourses.length));
-
-  setText("sidePlanBadge", isPro ? "Pro Aktif" : "Gratis");
-  setText("topPlanPill", isPro ? "Pro" : "Gratis");
-  setText("topProBtnText", isPro ? "Pro ✓" : "Pro");
-  setText(
-    "sideProBtnLabel",
-    isPro ? "Kelola Paket Pro" : "Buka Pro (Bayar Lunas)",
-  );
-  setText(
-    "sidePlanDesc",
-    isPro
-      ? `Aktif: ${appState.student.plan_label}. Data tersimpan di MySQL.`
-      : "Tersimpan di database MySQL. Buka Pro untuk akses penuh & cadangan data.",
-  );
-}
-
-function renderHome() {
-  const metrics = computeAcademicMetrics();
-  const targetSks = Math.max(1, Number(appState.student.target_sks) || 144);
-  const passPct = Math.min(
-    100,
-    Math.round((metrics.totalSksPass / targetSks) * 100),
-  );
-  const sksLeft = Math.max(0, targetSks - metrics.totalSksPass);
-
-  const setText = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
-
-  const eyeIcon = document.getElementById("eyeIcon");
-  if (eyeIcon) {
-    eyeIcon.setAttribute("data-lucide", appState.hideGpa ? "eye-off" : "eye");
-  }
-
-  setText("statIpk", appState.hideGpa ? "•.••" : metrics.ipk.toFixed(2));
-  setText("statDeltaIps", `IPS ${metrics.latestIps.toFixed(2)}`);
-  setText("statPredicate", getPredicate(metrics.ipk, metrics.totalSksPass));
-  setText("statHeroSub", `${metrics.totalSksPass} / ${targetSks} SKS Lulus`);
-
-  setText(
-    "oneLineSummary",
-    appState.courses.length === 0
-      ? "Belum ada mata kuliah tercatat. Tekan tombol + atau upload PDF transkrip untuk mulai."
-      : `IPK ${appState.hideGpa ? "tersembunyi" : metrics.ipk.toFixed(2)} dari ${
-          metrics.totalSksTaken
-        } SKS ditempuh (${metrics.totalSksPass} SKS lulus).`,
-  );
-
-  const attCount = metrics.attentionCourses.length;
-  setText(
-    "bannerAlertTitle",
-    attCount > 0
-      ? `${attCount} Mata Kuliah Bernilai C+ / C / D / E`
-      : "Tidak Ada Nilai C+ / C / D / E",
-  );
-  setText(
-    "bannerAlertDesc",
-    attCount > 0
-      ? "Klik untuk simulasi ulang beberapa mata kuliah sekaligus"
-      : "Pertahankan performa nilai mata kuliahmu saat ini",
-  );
-
-  setText("statSksTaken", `Ditempuh: ${metrics.totalSksTaken} SKS`);
-  setText("statSksPass", `${metrics.totalSksPass} / ${targetSks} SKS`);
-  setText("statSksLeft", `Sisa: ${sksLeft} SKS (${passPct}%)`);
-  const barEl = document.getElementById("statSksBar");
-  if (barEl) barEl.style.width = `${passPct}%`;
-
-  const actList = document.getElementById("recentActivityList");
-  if (actList) {
-    const recent = [...appState.courses].slice(-4).reverse();
-    if (recent.length === 0) {
-      actList.innerHTML = `<p class="text-xs text-slate-400 py-2">Belum ada aktivitas mata kuliah.</p>`;
-    } else {
-      actList.innerHTML = recent
-        .map(
-          (c) => `
-          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-sageCanvas">
-            <div class="min-w-0">
-              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(c.name)}</p>
-              <p class="text-[10px] text-slate-500">Sem ${c.semester} • ${c.sks} SKS</p>
-            </div>
-            <span class="px-2.5 py-1 rounded-xl bg-white text-emeraldDark font-extrabold text-xs shrink-0">${escapeHtml(
-              c.grade,
-            )}</span>
-          </div>
-        `,
-        )
-        .join("");
-    }
-  }
-
-  const qEl = document.getElementById("quoteText");
-  if (qEl) qEl.textContent = MOTIVATIONAL_QUOTES[appState.quoteIndex];
-
-  renderTrendChart(metrics.trendSeries);
-  renderGradeDistribution(metrics.gradeSksMap, metrics.totalSksTaken);
-}
-
-function renderTrendChart(series) {
-  const svg = document.getElementById("trendSvg");
-  const readout = document.getElementById("chartReadout");
-  if (!svg) return;
-
-  if (!series || series.length === 0) {
-    svg.innerHTML = `<text x="270" y="92" text-anchor="middle" fill="#64748b" font-size="12" font-weight="600">Input nilai beberapa semester untuk melihat grafik tren</text>`;
-    if (readout) readout.textContent = "Menunggu data semester";
-    return;
-  }
-
-  const w = 540;
-  const h = 175;
-  const padL = 36;
-  const padR = 20;
-  const padT = 18;
-  const padB = 30;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
-
-  const minSem = 1;
-  const maxSem = Math.max(2, ...series.map((d) => Number(d.semester) || 1));
-
-  const getX = (sem) => {
-    const s = Number(sem) || 1;
-    if (maxSem === minSem) return padL + plotW / 2;
-    return padL + ((s - minSem) / (maxSem - minSem)) * plotW;
-  };
-
-  const getY = (val) => {
-    const clamped = Math.max(0, Math.min(4, Number(val) || 0));
-    return padT + plotH - (clamped / 4) * plotH;
-  };
-
-  let gridHtml = "";
-  [0, 1, 2, 3, 4].forEach((tick) => {
-    const y = getY(tick);
-    gridHtml += `
-      <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" />
-      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="10" font-weight="700">${tick.toFixed(1)}</text>
-    `;
-  });
-
-  let xAxisHtml = "";
-  for (let s = minSem; s <= maxSem; s++) {
-    const x = getX(s);
-    xAxisHtml += `
-      <text x="${x}" y="${h - 8}" text-anchor="middle" fill="#475569" font-size="10" font-weight="700">S${s}</text>
-    `;
-  }
-
-  const activePt = appState.selectedChartSem
-    ? series.find(
-        (s) => Number(s.semester) === Number(appState.selectedChartSem),
-      ) || series[series.length - 1]
-    : series[series.length - 1];
-
-  let linesAndAreaHtml = "";
-  if (series.length > 1) {
-    const ipsCoords = series.map((d) => `${getX(d.semester)},${getY(d.ips)}`);
-    const ipkCoords = series.map((d) => `${getX(d.semester)},${getY(d.ipk)}`);
-    const baseY = getY(0);
-    const firstX = getX(series[0].semester);
-    const lastX = getX(series[series.length - 1].semester);
-
-    const areaPoints = [
-      `${firstX},${baseY}`,
-      ...ipsCoords,
-      `${lastX},${baseY}`,
-    ].join(" ");
-
-    linesAndAreaHtml = `
-      <defs>
-        <linearGradient id="ipsAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#228B53" stop-opacity="0.22" />
-          <stop offset="100%" stop-color="#228B53" stop-opacity="0.01" />
-        </linearGradient>
-      </defs>
-      <polygon points="${areaPoints}" fill="url(#ipsAreaGrad)" />
-      <polyline fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-dasharray="5 3" points="${ipkCoords.join(" ")}" />
-      <polyline fill="none" stroke="#228B53" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${ipsCoords.join(" ")}" />
-    `;
-  }
-
-  let dotsHtml = "";
-  series.forEach((d) => {
-    const x = getX(d.semester);
-    const yIps = getY(d.ips);
-    const yIpk = getY(d.ipk);
-    const isSelected =
-      activePt && Number(activePt.semester) === Number(d.semester);
-
-    dotsHtml += `
-      <line x1="${x}" y1="${padT}" x2="${x}" y2="${getY(0)}" stroke="${isSelected ? "#228B53" : "transparent"}" stroke-width="1" stroke-dasharray="2 2" />
-      <circle cx="${x}" cy="${yIpk}" r="${isSelected ? "5.5" : "4.5"}" fill="#14b8a6" stroke="#fff" stroke-width="1.5" class="cursor-pointer" onclick="selectChartPoint(${d.semester}, ${d.ips.toFixed(2)}, ${d.ipk.toFixed(2)}, ${d.sks})" />
-      <circle cx="${x}" cy="${yIps}" r="${isSelected ? "6.5" : "5"}" fill="#228B53" stroke="#fff" stroke-width="1.5" class="cursor-pointer" onclick="selectChartPoint(${d.semester}, ${d.ips.toFixed(2)}, ${d.ipk.toFixed(2)}, ${d.sks})" />
-    `;
-  });
-
-  svg.innerHTML = `
-    ${gridHtml}
-    ${xAxisHtml}
-    ${linesAndAreaHtml}
-    ${dotsHtml}
-  `;
-
-  if (readout && activePt) {
-    const noteSuffix =
-      series.length === 1
-        ? " • Tambah nilai di semester lain untuk garis tren"
-        : "";
-    readout.textContent = `Sem ${activePt.semester}: IPS ${activePt.ips.toFixed(2)} • IPK ${activePt.ipk.toFixed(2)} (${activePt.sks} SKS)${noteSuffix}`;
-  }
-}
-
-function selectChartPoint(sem, ips, ipk, sks = null) {
-  appState.selectedChartSem = Number(sem);
-  const metrics = computeAcademicMetrics();
-  renderTrendChart(metrics.trendSeries);
-
-  const readout = document.getElementById("chartReadout");
-  if (readout) {
-    const sksPart = sks !== null ? ` (${sks} SKS)` : "";
-    readout.textContent = `Sem ${sem}: IPS ${Number(ips).toFixed(2)} • IPK ${Number(ipk).toFixed(2)}${sksPart}`;
-  }
-}
-
-function renderGradeDistribution(gradeSksMap, totalSks) {
-  const bar = document.getElementById("stackedBar");
-  const grid = document.getElementById("gradeGrid");
-  const totalEl = document.getElementById("distTotalSks");
-  if (totalEl) totalEl.textContent = `${totalSks} SKS`;
-
-  if (!bar || !grid) return;
-
-  if (totalSks === 0) {
-    bar.innerHTML = "";
-    grid.innerHTML = `<p class="col-span-full text-[11px] text-slate-400">Belum ada distribusi nilai.</p>`;
-    return;
-  }
-
-  bar.innerHTML = GRADE_ORDER.filter((g) => gradeSksMap[g] > 0)
-    .map((g) => {
-      const pct = (gradeSksMap[g] / totalSks) * 100;
-      return `<div style="width:${pct}%; background:${GRADE_COLORS[g] || "#228B53"}" title="${g}: ${gradeSksMap[g]} SKS"></div>`;
-    })
-    .join("");
-
-  grid.innerHTML = GRADE_ORDER.filter((g) => gradeSksMap[g] > 0)
-    .map(
-      (g) => `
-      <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-sageCanvas text-[11px]">
-        <span class="font-extrabold text-slate-800">${g}</span>
-        <span class="font-bold text-slate-500">${gradeSksMap[g]} SKS</span>
-      </div>
-    `,
-    )
-    .join("");
-}
-
-function renderAttentionPage() {
-  const metrics = computeAcademicMetrics();
-  const list = metrics.attentionCourses;
-
-  const badge = document.getElementById("attentionCountBadge");
-  if (badge) badge.textContent = `${list.length} Matkul`;
-
-  const cbContainer = document.getElementById("attentionCheckboxList");
-  const targetRows = document.getElementById("retakeTargetRows");
-  if (!cbContainer || !targetRows) return;
-
-  if (list.length === 0) {
-    cbContainer.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">Mantap! Tidak ada mata kuliah bernilai C+ / C / D / E.</p>`;
-    targetRows.innerHTML = `<p class="text-xs text-slate-400">Pilih mata kuliah di sebelah kiri untuk simulasi.</p>`;
-    updateRetakeCalculation(metrics);
-    return;
-  }
-
-  list.forEach((c) => {
-    if (!appState.retakeTargetGrades[c.id]) {
-      appState.retakeTargetGrades[c.id] = "B+";
-    }
-  });
-
-  cbContainer.innerHTML = list
-    .map((c) => {
-      const checked = appState.selectedRetakeIds.has(c.id);
-      return `
-        <label class="flex items-center justify-between gap-3 p-3 rounded-2xl border ${
-          checked
-            ? "border-emeraldLeaf bg-sageSoft/60"
-            : "border-slate-100 bg-sageCanvas"
-        } cursor-pointer">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleRetakeCourse(${
-              c.id
-            })" class="w-4 h-4 accent-emerald-700 cursor-pointer" />
-            <div class="min-w-0">
-              <p class="text-xs font-extrabold text-slate-800 truncate">${escapeHtml(c.name)}</p>
-              <p class="text-[10px] text-slate-500">Sem ${c.semester} • ${c.sks} SKS • Nilai saat ini: <strong class="text-amber-800">${escapeHtml(
-                c.grade,
-              )}</strong></p>
-            </div>
-          </div>
-          <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 text-[10px] font-extrabold shrink-0">${
-            c.sks
-          } SKS</span>
-        </label>
-      `;
-    })
-    .join("");
-
-  const selectedItems = list.filter((c) =>
-    appState.selectedRetakeIds.has(c.id),
-  );
-  if (selectedItems.length === 0) {
-    targetRows.innerHTML = `<p class="text-xs text-slate-400 py-2">Centang minimal 1 mata kuliah untuk mengatur target nilai.</p>`;
-  } else {
-    targetRows.innerHTML = selectedItems
-      .map((c) => {
-        const currentTarget = appState.retakeTargetGrades[c.id] || "B+";
-        const optionsHtml = ["A+", "A", "A-", "B+", "B", "B-", "C+"]
-          .map(
-            (g) =>
-              `<option value="${g}" ${currentTarget === g ? "selected" : ""}>${g} (${getGradePoint(
-                g,
-              ).toFixed(1)})</option>`,
-          )
-          .join("");
-
-        return `
-          <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-sageCanvas">
-            <div class="min-w-0">
-              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(c.name)}</p>
-              <p class="text-[10px] text-slate-500">${c.sks} SKS • Awal: ${escapeHtml(c.grade)}</p>
-            </div>
-            <select onchange="changeRetakeTarget(${
-              c.id
-            }, this.value)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-extrabold cursor-pointer">
-              ${optionsHtml}
-            </select>
-          </div>
-        `;
-      })
-      .join("");
-  }
-
-  updateRetakeCalculation(metrics);
-}
-
-function toggleRetakeCourse(courseId) {
-  if (appState.selectedRetakeIds.has(courseId)) {
-    appState.selectedRetakeIds.delete(courseId);
-  } else {
-    appState.selectedRetakeIds.add(courseId);
-  }
-  renderAttentionPage();
-}
-
-function changeRetakeTarget(courseId, newGrade) {
-  appState.retakeTargetGrades[courseId] = newGrade;
-  updateRetakeCalculation(computeAcademicMetrics());
-}
-
-function selectAllAttention(selectAll) {
-  const metrics = computeAcademicMetrics();
-  appState.selectedRetakeIds.clear();
-  if (selectAll) {
-    metrics.attentionCourses.forEach((c) =>
-      appState.selectedRetakeIds.add(c.id),
-    );
-  }
-  renderAttentionPage();
-}
-
-function updateRetakeCalculation(metrics) {
-  const selected = metrics.attentionCourses.filter((c) =>
-    appState.selectedRetakeIds.has(c.id),
-  );
-  const totalSelectedSks = selected.reduce(
-    (sum, c) => sum + (Number(c.sks) || 0),
-    0,
-  );
-
-  let pointsGain = 0;
-  const simulatedCourses = appState.courses.map((c) => {
-    if (!appState.selectedRetakeIds.has(c.id)) return c;
-    const targetGrade = appState.retakeTargetGrades[c.id] || "B+";
-    const oldPt = getGradePoint(c.grade);
-    const newPt = getGradePoint(targetGrade);
-    const sks = Number(c.sks) || 0;
-    if (newPt > oldPt) {
-      pointsGain += (newPt - oldPt) * sks;
-    }
-    return { ...c, grade: newPt > oldPt ? targetGrade : c.grade };
-  });
-
-  const simMetrics = computeAcademicMetrics(simulatedCourses);
-  const diffIpk = simMetrics.ipk - metrics.ipk;
-
-  const badge = document.getElementById("checkedSummaryBadge");
-  if (badge)
-    badge.textContent = `${selected.length} dipilih • ${totalSelectedSks} SKS`;
-
-  const estIpk = document.getElementById("retakeCombinedIpk");
-  if (estIpk) estIpk.textContent = simMetrics.ipk.toFixed(2);
-
-  const baseLabel = document.getElementById("retakeBaseIpkLabel");
-  if (baseLabel) baseLabel.textContent = `IPK awal: ${metrics.ipk.toFixed(2)}`;
-
-  const diffEl = document.getElementById("retakeCombinedDiff");
-  if (diffEl) {
-    diffEl.textContent = `${diffIpk >= 0 ? "+" : ""}${diffIpk.toFixed(2)}`;
-  }
-
-  const gainEl = document.getElementById("retakePointsGainLabel");
-  if (gainEl) {
-    gainEl.textContent = `Selisih bobot: ${pointsGain >= 0 ? "+" : ""}${pointsGain.toFixed(1)}`;
-  }
-}
-
-async function applyRetakeToTranscript() {
-  const metrics = computeAcademicMetrics();
-  const selected = metrics.attentionCourses.filter((c) =>
-    appState.selectedRetakeIds.has(c.id),
-  );
-  if (selected.length === 0) {
-    showToast("Pilih minimal 1 mata kuliah terlebih dahulu.", "info");
-    return;
-  }
-
-  const updates = selected.map((c) => ({
-    id: c.id,
-    grade: appState.retakeTargetGrades[c.id] || "B+",
-  }));
-
-  try {
-    setSyncBusy(true, "Menerapkan nilai...");
-    const data = await callApi("apply_retakes", { updates });
-    applyWorkspaceData(data);
-    appState.selectedRetakeIds.clear();
-    renderAll();
-    showToast("Nilai perbaikan berhasil diterapkan ke database.", "success");
-  } catch (err) {
-    showToast(err.message || "Gagal menerapkan nilai ulang.", "error");
-  } finally {
-    setSyncBusy(false);
-  }
-}
-
-function renderTargetSimulator() {
-  const metrics = computeAcademicMetrics();
-  const nextSks = Number(document.getElementById("simSksSlider")?.value || 18);
-  const pctA = Number(document.getElementById("simASlider")?.value || 50);
-  const maxCSks = Math.min(
-    nextSks,
-    Number(document.getElementById("simCSlider")?.value || 0),
-  );
-
-  const sksA = Math.min(nextSks, Math.round((pctA / 100) * nextSks));
-  const sksC = Math.min(maxCSks, Math.max(0, nextSks - sksA));
-  const sksB = Math.max(0, nextSks - sksA - sksC);
-
-  const nextPoints = sksA * 4.0 + sksB * 3.0 + sksC * 2.0;
-  const simIps = nextSks > 0 ? nextPoints / nextSks : 0;
-
-  const combinedSks = metrics.totalSksTaken + nextSks;
-  const combinedPoints = metrics.totalPoints + nextPoints;
-  const simIpk = combinedSks > 0 ? combinedPoints / combinedSks : 0;
-  const diff = simIpk - metrics.ipk;
-
-  const setText = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  };
-
-  setText("simSksVal", `${nextSks} SKS`);
-  setText("simAVal", `${pctA}% (${sksA} SKS)`);
-  setText("simCVal", `${sksC} SKS`);
-  setText("simIpsPill", `IPS ${simIps.toFixed(2)}`);
-  setText("simNewIpk", simIpk.toFixed(2));
-  setText("simDiffLabel", `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}`);
-  setText(
-    "simBreakdown",
-    `Komposisi ${nextSks} SKS: A = ${sksA} SKS, B = ${sksB} SKS, C = ${sksC} SKS. Total kumulatif menjadi ${combinedSks} SKS.`,
-  );
-}
-
-function populateSemesterFilters() {
-  const sems = Array.from(
-    new Set([1, ...appState.courses.map((c) => Number(c.semester) || 1)]),
-  ).sort((a, b) => a - b);
-
-  const filterSel = document.getElementById("filterSemesterSelect");
-  if (filterSel) {
-    const prev = filterSel.value;
-    filterSel.innerHTML =
-      `<option value="all">Semua Semester</option>` +
-      sems.map((s) => `<option value="${s}">Semester ${s}</option>`).join("");
-    if (Array.from(filterSel.options).some((o) => o.value === prev)) {
-      filterSel.value = prev;
-    }
-  }
-
-  const refSel = document.getElementById("reflectionSemSelect");
-  if (refSel) {
-    const prevRef = refSel.value;
-    const allSems = Array.from({ length: 14 }, (_, i) => i + 1);
-    refSel.innerHTML = allSems
-      .map((s) => {
-        const hasNote = Boolean((appState.reflections[String(s)] || "").trim());
-        return `<option value="${s}">Semester ${s}${hasNote ? " ✓" : ""}</option>`;
-      })
-      .join("");
-    if (
-      prevRef &&
-      Array.from(refSel.options).some((o) => o.value === prevRef)
-    ) {
-      refSel.value = prevRef;
-    }
-  }
-}
-
-function renderTranscript() {
-  const tbody = document.getElementById("transcriptTableBody");
-  if (!tbody) return;
-
-  const q = (document.getElementById("searchTranscriptInput")?.value || "")
+function isExactCourseMatch(a, b) {
+  const codeA = String(a.code || "")
     .trim()
     .toLowerCase();
-  const semFilter =
-    document.getElementById("filterSemesterSelect")?.value || "all";
-  const gradeFilter =
-    document.getElementById("filterGradeSelect")?.value || "all";
+  const codeB = String(b.code || "")
+    .trim()
+    .toLowerCase();
+  if (codeA && codeB && codeA === codeB) return true;
+  const nameA = normalizeCourseName(a.name);
+  const nameB = normalizeCourseName(b.name);
+  return Boolean(nameA && nameB && nameA === nameB);
+}
 
-  const filtered = appState.courses.filter((c) => {
-    const matchSem = semFilter === "all" || String(c.semester) === semFilter;
-    const g = String(c.grade || "").toUpperCase();
-    const matchGrade =
-      gradeFilter === "all" ||
-      (gradeFilter === "low" && LOW_GRADES.includes(g)) ||
-      (gradeFilter === "high" && HIGH_GRADES.includes(g));
-    const matchText =
-      !q ||
-      String(c.name || "")
-        .toLowerCase()
-        .includes(q) ||
-      String(c.code || "")
-        .toLowerCase()
-        .includes(q);
-    return matchSem && matchGrade && matchText;
+function isSimilarCourseName(a, b) {
+  if (isExactCourseMatch(a, b)) return true;
+  const stop = new Set([
+    "sistem",
+    "pengantar",
+    "dasar",
+    "dan",
+    "di",
+    "untuk",
+    "praktik",
+    "praktikum",
+  ]);
+  const tokens = (s) =>
+    normalizeCourseName(s)
+      .split(" ")
+      .filter((w) => w && !stop.has(w));
+  const tA = tokens(a?.name || "");
+  const tB = tokens(b?.name || "");
+  if (!tA.length || !tB.length) return false;
+  const nameA = tA.join(" ");
+  const nameB = tB.join(" ");
+  if (nameA.includes(nameB) || nameB.includes(nameA)) return true;
+  const common = tA.filter((w) => tB.includes(w));
+  return common.length >= 2;
+}
+
+function isLowAttentionGrade(grade) {
+  return ["E", "C", "C+"].includes(String(grade || "").toUpperCase());
+}
+
+function findRetakeCandidates(course, allCourses = []) {
+  const curSem = Number(course.semester || 1);
+  const curPoint = getGradePoint(course.grade);
+  return (allCourses || [])
+    .filter((other) => {
+      if (Number(other.id) === Number(course.id)) return false;
+      if (Number(other.semester || 1) <= curSem) return false;
+      if (getGradePoint(other.grade) <= curPoint) return false;
+      return isSimilarCourseName(course, other);
+    })
+    .sort((a, b) => {
+      const semDiff = Number(a.semester || 1) - Number(b.semester || 1);
+      if (semDiff !== 0) return semDiff;
+      const exactDiff =
+        Number(isExactCourseMatch(course, b)) -
+        Number(isExactCourseMatch(course, a));
+      if (exactDiff !== 0) return exactDiff;
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
+}
+
+// FIX 1: Exact match otomatis, mirip butuh konfirmasi
+function resolveReplacementForCourse(course, allCourses = []) {
+  if (!isLowAttentionGrade(course.grade)) return null;
+  const confirmations = appState.retakeConfirmations || {};
+  const candidates = findRetakeCandidates(course, allCourses);
+  for (const cand of candidates) {
+    const key = getRetakePairKey(course, cand);
+    if (confirmations[key] === true) return cand;
+  }
+  for (const cand of candidates) {
+    const key = getRetakePairKey(course, cand);
+    if (confirmations[key] === false) continue;
+    if (isExactCourseMatch(course, cand)) return cand;
+  }
+  return null;
+}
+
+function getPendingRetakePrompts(attentionCourses = [], allCourses = []) {
+  const confirmations = appState.retakeConfirmations || {};
+  const prompts = [];
+  (attentionCourses || []).forEach((course) => {
+    // Exact match gak perlu ditanya, udah otomatis
+    const hasExact = findRetakeCandidates(course, allCourses).some((c) =>
+      isExactCourseMatch(course, c),
+    );
+    if (hasExact) return;
+    const candidates = findRetakeCandidates(course, allCourses);
+    if (candidates.length === 0) return;
+    const unansweredCand = candidates.find((cand) => {
+      const key = getRetakePairKey(course, cand);
+      return typeof confirmations[key] !== "boolean";
+    });
+    if (!unansweredCand) return;
+    prompts.push({
+      key: getRetakePairKey(course, unansweredCand),
+      oldCourse: course,
+      newCourse: unansweredCand,
+    });
+  });
+  return prompts;
+}
+
+// FIX 2: Simpan ke localStorage biar gak hilang pas refresh
+function answerRetakeConfirmation(pairKey, isRetake) {
+  appState.retakeConfirmations = {
+    ...(appState.retakeConfirmations || {}),
+    [String(pairKey)]: Boolean(isRetake),
+  };
+  try {
+    localStorage.setItem(
+      "retakeConfirmations",
+      JSON.stringify(appState.retakeConfirmations),
+    );
+  } catch (e) {}
+  updateChromeUi();
+  renderCurrentView();
+}
+
+function resetRetakeConfirmations() {
+  appState.retakeConfirmations = {};
+  try {
+    localStorage.removeItem("retakeConfirmations");
+  } catch (e) {}
+  updateChromeUi();
+  renderCurrentView();
+}
+
+function linkRetakeCourse(oldCourseId, newCourseId) {
+  const key = `${Number(oldCourseId)}->${Number(newCourseId)}`;
+  answerRetakeConfirmation(key, true);
+}
+function getAcademicOverview() {
+  const courses = Array.isArray(appState.courses) ? appState.courses : [];
+  const targetSks = Math.max(1, Number(appState.student?.target_sks || 144));
+
+  if (courses.length === 0) {
+    return {
+      hasData: false,
+      sksTempuh: 0,
+      sksLulus: 0,
+      sksGagal: 0,
+      sisaSks: targetSks,
+      targetSks,
+      totalPoints: 0,
+      ipkLulus: null,
+      ipkTotal: null,
+      activeAttentionCourses: [],
+      fixedCourses: [],
+      pendingPrompts: [],
+    };
+  }
+
+  let sksTempuh = 0;
+  let sksLulus = 0;
+  let sksGagal = 0;
+  let totalPoints = 0;
+
+  const activeAttentionCourses = [];
+  const fixedCourses = [];
+
+  courses.forEach((c) => {
+    const sks = Math.max(0, Number(c.sks || 0));
+    const grade = String(c.grade || "").toUpperCase();
+    const point = getGradePoint(grade);
+    const replacement = resolveReplacementForCourse(c, courses);
+
+    // FIX: Buat SKS Tempuh NET 118 ala SIAKAD
+    // Dianggap ngulang beneran HANYA kalau kode SAMA DAN nama SAMA
+    // Kalau cuma kode sama tapi nama beda (Basis Data vs Sistem Basis Data), itu dianggap MK beda
+    const isSameCode =
+      String(c.code || "").trim().toLowerCase() &&
+      String(c.code || "").trim().toLowerCase() ===
+        String(replacement?.code || "")
+          .trim()
+          .toLowerCase();
+    const isSameName =
+      normalizeCourseName(c.name) === normalizeCourseName(replacement?.name);
+    const isReplacedSameCourse =
+      grade === "E" && replacement && isSameCode && isSameName;
+
+    if (!isReplacedSameCourse) sksTempuh += sks;
+
+    totalPoints += point * sks;
+
+    if (grade !== "E") {
+      sksLulus += sks;
+    }
+
+    if (grade === "E") {
+      if (replacement) {
+        const newPoint = getGradePoint(replacement.grade);
+        fixedCourses.push({
+          ...c,
+          replacementGrade: String(replacement.grade || "").toUpperCase(),
+          replacementSemester: Number(replacement.semester || 1),
+          gradeDiff: Number((newPoint - point).toFixed(2)),
+        });
+      } else {
+        sksGagal += sks;
+        activeAttentionCourses.push(c);
+      }
+    } else if (grade === "C" || grade === "C+") {
+      if (replacement) {
+        const newPoint = getGradePoint(replacement.grade);
+        fixedCourses.push({
+          ...c,
+          replacementGrade: String(replacement.grade || "").toUpperCase(),
+          replacementSemester: Number(replacement.semester || 1),
+          gradeDiff: Number((newPoint - point).toFixed(2)),
+        });
+      } else {
+        activeAttentionCourses.push(c);
+      }
+    }
   });
 
-  if (filtered.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="py-6 px-4 text-center text-slate-400">Tidak ada mata kuliah yang cocok.</td></tr>`;
+  const sisaSks = Math.max(0, targetSks - sksLulus);
+  const ipkLulus = sksLulus > 0 ? totalPoints / sksLulus : 0;
+  const ipkTotal = sksTempuh > 0 ? totalPoints / sksTempuh : 0;
+
+  return {
+    hasData: true,
+    sksTempuh,
+    sksLulus,
+    sksGagal,
+    sisaSks,
+    targetSks,
+    totalPoints,
+    ipkLulus,
+    ipkTotal,
+    activeAttentionCourses,
+    fixedCourses,
+    pendingPrompts: getPendingRetakePrompts(activeAttentionCourses, courses),
+  };
+}
+
+function logoutAccount() {
+  setSavedAccessCode("");
+  localStorage.removeItem(STORAGE_KEYS.ACTIVE_PAGE);
+  window.location.replace("login.html");
+}
+
+function applyWorkspacePayload(data) {
+  if (!data || !data.student) return;
+  appState.student = {
+    ...appState.student,
+    ...data.student,
+    student_name: String(data.student.student_name ?? "").trim(),
+    target_sks: Number(data.student.target_sks || 144),
+  };
+  appState.courses = Array.isArray(data.courses) ? data.courses : [];
+  appState.reflections =
+    data.reflections && typeof data.reflections === "object"
+      ? data.reflections
+      : {};
+  const sems = getAvailableSemesters();
+  if (!sems.includes(appState.activeSemester))
+    appState.activeSemester = sems[sems.length - 1] || 1;
+  appState.retakeDrafts = {};
+  // Load konfirmasi dari localStorage dulu, baru gabung dengan yang ada
+  let savedConfirmations = {};
+  try {
+    savedConfirmations = JSON.parse(
+      localStorage.getItem("retakeConfirmations") || "{}",
+    );
+  } catch (e) {
+    savedConfirmations = {};
+  }
+  const rawConfirmations = {
+    ...savedConfirmations,
+    ...(appState.retakeConfirmations || {}),
+  };
+  const validPairKeys = new Set();
+  appState.courses.forEach((c) => {
+    if (!isLowAttentionGrade(c.grade)) return;
+    findRetakeCandidates(c, appState.courses).forEach((cand) => {
+      validPairKeys.add(getRetakePairKey(c, cand));
+    });
+  });
+  const cleanedConfirmations = {};
+  Object.entries(rawConfirmations).forEach(([key, val]) => {
+    if (validPairKeys.has(key) && typeof val === "boolean")
+      cleanedConfirmations[key] = val;
+  });
+  appState.retakeConfirmations = cleanedConfirmations;
+}
+
+function updateChromeUi() {
+  const name = String(appState.student.student_name || "").trim();
+  const sem = appState.activeSemester || 1;
+  const targetSks = Number(appState.student.target_sks || 144);
+  const ov = getAcademicOverview();
+  const lowCount = ov.hasData
+    ? ov.activeAttentionCourses.length
+    : getAttentionCourses().length;
+  const cum = getCumulativeSummary();
+  const greetingHeading = document.getElementById("greetingHeading");
+  const sideStudentName = document.getElementById("sideStudentName");
+  const sideSemBadge = document.getElementById("sideSemBadge");
+  const topSemBadge = document.getElementById("topSemBadge");
+  const sideAlertCount = document.getElementById("sideAlertCount");
+  const oneLineSummary = document.getElementById("oneLineSummary");
+  const summaryGpaValue = document.getElementById("summaryGpaValue");
+  const summarySksValue = document.getElementById("summarySksValue");
+  const summaryAttentionBadge = document.getElementById(
+    "summaryAttentionBadge",
+  );
+  const targetSksHeaderValue = document.getElementById("targetSksHeaderValue");
+  if (greetingHeading)
+    greetingHeading.textContent = name ? `Halo, ${name}!` : "Halo!";
+  if (sideStudentName)
+    sideStudentName.textContent = name || "Isi nama di profil";
+  if (sideSemBadge) sideSemBadge.textContent = `Sem. ${sem}`;
+  if (topSemBadge) topSemBadge.textContent = `Sem. ${sem}`;
+  if (sideAlertCount) sideAlertCount.textContent = String(lowCount);
+  if (targetSksHeaderValue)
+    targetSksHeaderValue.textContent = `${targetSks} SKS`;
+  if (oneLineSummary) {
+    const ipkText = ov.hasData
+      ? appState.hideGpa
+        ? "•••"
+        : ov.ipkLulus.toFixed(2)
+      : formatGpaValue(cum.gpa, cum.hasData);
+    const sksText = ov.hasData
+      ? `${ov.sksLulus}/${targetSks} SKS`
+      : `${cum.sks}/${targetSks} SKS`;
+    if (summaryGpaValue) summaryGpaValue.textContent = ipkText;
+    if (summarySksValue) summarySksValue.textContent = sksText;
+    if (summaryAttentionBadge) {
+      summaryAttentionBadge.textContent =
+        lowCount > 0
+          ? `${lowCount} MK perlu perhatian`
+          : "Tidak ada MK perlu perhatian";
+      summaryAttentionBadge.dataset.state = lowCount > 0 ? "warning" : "clear";
+    }
+  }
+  [
+    "sidePlanCard",
+    "topPlanPill",
+    "topProBtn",
+    "sideProBtnLabel",
+    "topProBtnText",
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("hidden");
+  });
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    const isActive = btn.dataset.nav === appState.activePage;
+    btn.classList.toggle("bg-emeraldDark", isActive);
+    btn.classList.toggle("text-white", isActive);
+    btn.classList.toggle("text-slate-600", !isActive);
+  });
+  refreshLucideIcons();
+}
+
+function recalculateHomeSem7Simulation() {
+  const ov = getAcademicOverview();
+  const sksInput = document.getElementById("homeSim7SksInput");
+  const ipsInput = document.getElementById("homeSim7IpsInput");
+  const sksLabel = document.getElementById("homeSim7SksValue");
+  const ipsLabel = document.getElementById("homeSim7IpsValue");
+  const resultEl = document.getElementById("homeSim7ProjectedGpa");
+  const simSks = Math.max(1, Number(sksInput?.value || 18));
+  const simIps = Math.max(0, Math.min(4, Number(ipsInput?.value || 3.5)));
+  if (sksLabel) sksLabel.textContent = `${simSks} SKS`;
+  if (ipsLabel) ipsLabel.textContent = simIps.toFixed(2);
+  if (!resultEl) return;
+  if (!ov.hasData) {
+    resultEl.textContent = "-";
     return;
   }
-
-  tbody.innerHTML = filtered
-    .map(
-      (c) => `
-      <tr class="hover:bg-sageCanvas/70">
-        <td class="py-3 px-4 font-bold text-slate-700">S${c.semester}</td>
-        <td class="py-3 px-4">
-          <p class="font-extrabold text-slate-900">${escapeHtml(c.name)}</p>
-          ${
-            c.code
-              ? `<p class="text-[11px] font-mono text-slate-500">${escapeHtml(c.code)}</p>`
-              : ""
-          }
-        </td>
-        <td class="py-3 px-4 font-bold text-slate-700">${c.sks}</td>
-        <td class="py-3 px-4">
-          <span class="px-2.5 py-1 rounded-xl bg-sageSoft text-emeraldDark font-extrabold">${escapeHtml(
-            c.grade,
-          )}</span>
-        </td>
-        <td class="py-3 px-4 text-right space-x-2 whitespace-nowrap">
-          <button type="button" onclick="openEditCourseModal(${
-            c.id
-          })" class="text-emeraldLeaf font-bold hover:underline cursor-pointer">Edit</button>
-          <button type="button" onclick="deleteCourseItem(${
-            c.id
-          })" class="text-rose-600 font-bold hover:underline cursor-pointer">Hapus</button>
-        </td>
-      </tr>
-    `,
-    )
-    .join("");
+  const projectedIpkLulus =
+    (ov.totalPoints + simIps * simSks) / (ov.sksLulus + simSks);
+  resultEl.textContent = appState.hideGpa
+    ? "•••"
+    : projectedIpkLulus.toFixed(2);
 }
 
-function loadReflectionInput() {
-  const sem = document.getElementById("reflectionSemSelect")?.value || "1";
-  const ta = document.getElementById("reflectionTextarea");
-  if (ta) {
-    ta.value = appState.reflections[String(sem)] || "";
-  }
-}
-
-async function saveReflection() {
-  const sem = Number(
-    document.getElementById("reflectionSemSelect")?.value || 1,
+function renderHomeView() {
+  const ov = getAcademicOverview();
+  const cum = getCumulativeSummary();
+  const semSummary = getSemesterSummary(appState.activeSemester);
+  const targetSks = Math.max(1, Number(appState.student.target_sks || 144));
+  const pct = ov.hasData
+    ? Math.min(100, Math.round((ov.sksLulus / targetSks) * 100))
+    : 0;
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setText(
+    "homeIpkLulus",
+    ov.hasData ? (appState.hideGpa ? "•••" : ov.ipkLulus.toFixed(2)) : "-",
   );
-  const note = document.getElementById("reflectionTextarea")?.value || "";
+  setText(
+    "homeIpkTotalSmall",
+    ov.hasData
+      ? `IPK Total (pembanding): ${appState.hideGpa ? "•••" : ov.ipkTotal.toFixed(2)}`
+      : "IPK Total (pembanding): -",
+  );
+  setText(
+    "homeSksLulus",
+    ov.hasData ? `${ov.sksLulus} / ${ov.targetSks} SKS` : "-",
+  );
+  setText("homeSksProgressPct", ov.hasData ? `${pct}%` : "0%");
+  setText("homeSksTempuh", ov.hasData ? `${ov.sksTempuh} SKS` : "-");
+  setText("homeSisaSks", ov.hasData ? `${ov.sisaSks} SKS lagi` : "-");
+  setText("homeSksGagal", ov.hasData ? `${ov.sksGagal} SKS` : "-");
+  const kpiCpa = document.getElementById("kpiCpa");
+  const kpiTotalSks = document.getElementById("kpiTotalSks");
+  const kpiTargetSksLabel = document.getElementById("kpiTargetSksLabel");
+  const kpiSksPercent = document.getElementById("kpiSksPercent");
+  const kpiSksBar = document.getElementById("kpiSksBar");
+  const kpiActiveSemLabel = document.getElementById("kpiActiveSemLabel");
+  const kpiActiveSemSks = document.getElementById("kpiActiveSemSks");
+  const kpiActiveSemGpa = document.getElementById("kpiActiveSemGpa");
+  const hideGpaIcon = document.getElementById("hideGpaIcon");
+  const homeQuoteText = document.getElementById("homeQuoteText");
+  if (kpiCpa)
+    kpiCpa.textContent = ov.hasData
+      ? appState.hideGpa
+        ? "•••"
+        : ov.ipkLulus.toFixed(2)
+      : formatGpaValue(cum.gpa, cum.hasData);
+  if (kpiTotalSks)
+    kpiTotalSks.textContent = ov.hasData
+      ? String(ov.sksLulus)
+      : cum.hasData
+        ? String(cum.sks)
+        : "-";
+  if (kpiTargetSksLabel) kpiTargetSksLabel.textContent = `/ ${targetSks} SKS`;
+  if (kpiSksPercent) kpiSksPercent.textContent = ov.hasData ? `${pct}%` : "-";
+  if (kpiSksBar) kpiSksBar.style.width = `${pct}%`;
+  if (kpiActiveSemLabel)
+    kpiActiveSemLabel.textContent = `IPS Sem. ${appState.activeSemester}`;
+  if (kpiActiveSemSks)
+    kpiActiveSemSks.textContent = semSummary.hasData
+      ? `${semSummary.sks} SKS`
+      : "- SKS";
+  if (kpiActiveSemGpa)
+    kpiActiveSemGpa.textContent = formatGpaValue(
+      semSummary.gpa,
+      semSummary.hasData,
+    );
+  if (hideGpaIcon)
+    hideGpaIcon.setAttribute(
+      "data-lucide",
+      appState.hideGpa ? "eye-off" : "eye",
+    );
+  if (homeQuoteText && Array.isArray(MOTIVATIONAL_QUOTES)) {
+    const idx = appState.activeSemester % MOTIVATIONAL_QUOTES.length;
+    homeQuoteText.textContent = MOTIVATIONAL_QUOTES[idx];
+  }
+  const trendChart = document.getElementById("semesterTrendChart");
+  if (trendChart) {
+    const sems = getAvailableSemesters();
+    trendChart.innerHTML = sems
+      .map((s) => {
+        const info = getSemesterSummary(s);
+        const heightPct = info.hasData
+          ? Math.max(
+              8,
+              Math.min(100, Math.round((Number(info.gpa || 0) / 4) * 100)),
+            )
+          : 6;
+        const selected = s === appState.activeSemester;
+        return `<button type="button" onclick="selectActiveSemester(${s})" class="flex-1 flex flex-col items-center gap-1.5 group cursor-pointer"><span class="text-[10px] font-extrabold tabular-nums text-slate-700">${formatGpaValue(info.gpa, info.hasData)}</span><div class="w-full max-w-[38px] h-28 rounded-2xl bg-sageCanvas flex items-end p-1"><div class="w-full rounded-xl transition-all ${selected ? "bg-emeraldDark" : "bg-emeraldLeaf/70 group-hover:bg-emeraldDark"}" style="height: ${heightPct}%"></div></div><span class="text-[10px] font-bold ${selected ? "text-emeraldDark" : "text-slate-500"}">S${s}</span></button>`;
+      })
+      .join("");
+  }
+  const distList = document.getElementById("gradeDistributionList");
+  if (distList) {
+    const counts = {};
+    GRADE_ORDER.forEach((g) => (counts[g] = 0));
+    (appState.courses || []).forEach((c) => {
+      const g = String(c.grade || "").toUpperCase();
+      if (g in counts) counts[g] += 1;
+    });
+    const maxCount = Math.max(1, ...Object.values(counts));
+    distList.innerHTML = GRADE_ORDER.map((g) => {
+      const cnt = counts[g];
+      const w = hasCourseData() ? Math.round((cnt / maxCount) * 100) : 0;
+      const color = GRADE_COLORS[g] || "#134E2E";
+      return `<div class="flex items-center gap-2.5 text-xs"><span class="w-6 font-extrabold text-slate-700 tabular-nums">${g}</span><div class="flex-1 h-2 rounded-full bg-sageCanvas overflow-hidden"><div class="h-full rounded-full" style="width: ${w}%; background-color: ${color}"></div></div><span class="w-6 text-right font-bold text-slate-500 tabular-nums">${hasCourseData() ? cnt : "-"}</span></div>`;
+    }).join("");
+  }
+  recalculateHomeSem7Simulation();
+  refreshLucideIcons();
+}
 
+function toggleMarkRetake(courseId) {
+  const idNum = Number(courseId);
+  if (appState.retakeDrafts[idNum] === "A") delete appState.retakeDrafts[idNum];
+  else appState.retakeDrafts[idNum] = "A";
+  renderAttentionView();
+}
+
+function renderRetakePromptsHtml(pendingPrompts = []) {
+  if (!Array.isArray(pendingPrompts) || pendingPrompts.length === 0) return "";
+  return `<div class="space-y-2.5">${pendingPrompts
+    .map((p) => {
+      const oldSem = Number(p.oldCourse.semester || 1);
+      const newSem = Number(p.newCourse.semester || 1);
+      return `<div class="bg-amber-50/90 border border-amber-200 rounded-3xl p-4 space-y-3"><div class="space-y-1"><p class="text-[11px] font-extrabold uppercase tracking-wide text-amber-900">Konfirmasi Mata Kuliah Ulangan (Perlu Perhatian)</p><p class="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed">Apakah mata kuliah <strong>${escapeHtml(p.oldCourse.name)}</strong> (Nilai ${escapeHtml(p.oldCourse.grade)} · Sem. ${oldSem}) dan <strong>${escapeHtml(p.newCourse.name)}</strong> (Nilai ${escapeHtml(p.newCourse.grade)} · Sem. ${newSem}) adalah mata kuliah yang diulang?</p></div><div class="flex items-center gap-2"><button type="button" onclick="answerRetakeConfirmation('${p.key}', true)" class="flutter-tap px-3.5 py-1.5 rounded-xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-extrabold cursor-pointer">Ya</button><button type="button" onclick="answerRetakeConfirmation('${p.key}', false)" class="flutter-tap px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-extrabold cursor-pointer">Tidak</button></div></div>`;
+    })
+    .join("")}</div>`;
+}
+
+function renderAttentionView() {
+  const ov = getAcademicOverview();
+  const badge = document.getElementById("attentionCountBadge");
+  const container = document.getElementById("attentionListContainer");
+  if (badge) badge.textContent = `${ov.activeAttentionCourses.length} MK`;
+  if (!container) return;
+  if (!ov.hasData) {
+    container.innerHTML = `<div class="bg-white rounded-3xl border border-emerald-950/10 p-6 text-center space-y-2"><p class="text-sm font-extrabold text-slate-900">Belum ada data, coba simulasi dari sini</p><p class="text-xs text-slate-500">Input KHS atau upload PDF dulu untuk melihat mata kuliah bernilai C atau E.</p></div>`;
+    updateAttentionSimulationPreview();
+    refreshLucideIcons();
+    return;
+  }
+  const promptsHtml = renderRetakePromptsHtml(ov.pendingPrompts);
+  const activeListHtml =
+    ov.activeAttentionCourses.length === 0
+      ? `<div class="bg-white rounded-3xl border border-emerald-950/10 p-5 text-center space-y-1"><p class="text-sm font-extrabold text-slate-900">Tidak ada MK aktif yang perlu perhatian</p><p class="text-xs text-slate-500">Semua MK bermasalah sudah teratasi atau tidak ada nilai E/C/C+ aktif.</p></div>`
+      : `<div class="space-y-2.5">${ov.activeAttentionCourses
+          .map((c, idx) => {
+            const isMarked = appState.retakeDrafts[c.id] === "A";
+            const gradeBadgeStyle =
+              String(c.grade).toUpperCase() === "E"
+                ? "bg-rose-100 text-rose-800"
+                : "bg-amber-100 text-amber-900";
+            const candidates = findRetakeCandidates(c, appState.courses || []);
+            const topCand = candidates[0] || null;
+            return `<div class="bg-white rounded-3xl border ${isMarked ? "border-emeraldDark ring-1 ring-emeraldDark/20" : "border-emerald-950/10"} p-4 space-y-3"><div class="flex items-start justify-between gap-3"><div class="space-y-1 min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="text-[11px] font-extrabold text-slate-400 tabular-nums">#${idx + 1}</span><span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${gradeBadgeStyle}">Nilai ${escapeHtml(c.grade)}</span><span class="text-[11px] font-bold text-slate-600 tabular-nums">Semester ${Number(c.semester || 1)} · ${Number(c.sks || 0)} SKS</span></div><p class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)}</p></div><div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">${topCand ? `<button type="button" onclick="linkRetakeCourse(${c.id}, ${topCand.id})" class="flutter-tap px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold cursor-pointer">Jadikan Pengulangan (${escapeHtml(topCand.name)} · Sem ${Number(topCand.semester || 1)})</button>` : ""}<button type="button" onclick="toggleMarkRetake(${c.id})" class="flutter-tap px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${isMarked ? "bg-emeraldDark text-white" : "bg-sageCanvas hover:bg-sageSoft text-emeraldDark border border-emerald-900/15"}"><i data-lucide="${isMarked ? "check" : "bookmark-plus"}" class="w-3.5 h-3.5"></i><span>${isMarked ? "Ditandai mau diulang" : "Tandai mau diulang"}</span></button></div></div></div>`;
+          })
+          .join("")}</div>`;
+  const fixedListHtml =
+    ov.fixedCourses.length === 0
+      ? ""
+      : `<div class="pt-4 space-y-2.5"><div class="flex items-center justify-between"><h3 class="text-sm font-extrabold text-emeraldDark">Yang Udah Berhasil Diperbaiki ✅</h3><span class="text-xs font-bold text-emerald-800">${ov.fixedCourses.length} MK</span></div><div class="space-y-2">${ov.fixedCourses.map((c) => `<div class="bg-sageSoft/70 rounded-2xl border border-emerald-900/10 p-3.5 flex items-center justify-between gap-3"><div><p class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)}</p><p class="text-xs text-slate-600">${escapeHtml(c.grade)} → <strong class="text-emeraldDark">${escapeHtml(c.replacementGrade)}</strong> ✅ (Sem ${c.replacementSemester})</p></div><span class="px-2.5 py-1 rounded-xl bg-white text-emeraldDark text-xs font-extrabold tabular-nums">Naik +${Number(c.gradeDiff || 0).toFixed(2)}</span></div>`).join("")}</div><p class="text-xs font-bold text-slate-700 bg-white rounded-2xl border border-emerald-950/10 p-3">Kamu udah berhasil naikin ${ov.fixedCourses.length} matkul. IPK Lulus kamu saat ini di <span class="text-emeraldDark font-extrabold">${appState.hideGpa ? "•••" : ov.ipkLulus.toFixed(2)}</span> gara-gara ini.</p></div>`;
+  container.innerHTML = `<div class="space-y-3">${promptsHtml}<h3 class="text-sm font-extrabold text-slate-900">Yang Masih Perlu Perhatian (Yang Belum Beres)</h3>${activeListHtml}${fixedListHtml}</div>`;
+  updateAttentionSimulationPreview();
+  refreshLucideIcons();
+}
+
+function setRetakeDraft(courseId, grade) {
+  appState.retakeDrafts[Number(courseId)] = normalizeClientGrade(grade);
+  updateAttentionSimulationPreview();
+}
+function normalizeClientGrade(g) {
+  const up = String(g || "").toUpperCase();
+  return GRADE_ORDER.includes(up) ? up : "B";
+}
+function updateAttentionSimulationPreview() {
+  const simEl = document.getElementById("retakeSimCpa");
+  if (!simEl) return;
+  if (!hasCourseData()) {
+    simEl.textContent = "-";
+    return;
+  }
+  const ov = getAcademicOverview();
+  const markedIds = new Set(
+    Object.entries(appState.retakeDrafts)
+      .filter(([, grade]) => grade === "A")
+      .map(([id]) => Number(id)),
+  );
+  const targetIds =
+    markedIds.size > 0
+      ? markedIds
+      : new Set(ov.activeAttentionCourses.map((c) => Number(c.id)));
+  const simulated = (appState.courses || []).map((c) =>
+    targetIds.has(Number(c.id)) ? { ...c, grade: "A" } : c,
+  );
+  const simRes = calculateGpaFromCourses(simulated);
+  simEl.textContent = formatGpaValue(simRes.gpa, simRes.hasData);
+}
+function applyRetakeSimulation() {
+  if (!hasCourseData()) {
+    showToast("Belum ada data mata kuliah untuk disimulasikan.", "info");
+    return;
+  }
+  updateAttentionSimulationPreview();
+  const simEl = document.getElementById("retakeSimCpa");
+  const projText = simEl ? simEl.textContent : "-";
+  const markedCount = Object.values(appState.retakeDrafts).filter(
+    (g) => g === "A",
+  ).length;
+  const label =
+    markedCount > 0
+      ? `Simulasi ${markedCount} matkul ditandai → Proyeksi IPK: ${projText} (nilai asli tidak berubah).`
+      : `Simulasi semua matkul C/E → Proyeksi IPK: ${projText} (nilai asli tidak berubah).`;
+  showToast(label, "success");
+}
+function buildCommandInstruction(targetCpa, nextSks, cum) {
+  if (!hasCourseData()) return "Belum ada data, coba simulasi dari sini";
+  const totalAfter = cum.sks + nextSks;
+  const neededTotalPoints = targetCpa * totalAfter;
+  const neededNextPoints = neededTotalPoints - cum.points;
+  if (neededNextPoints <= nextSks * 3.0)
+    return `Kamu wajib dapat minimal B di ${nextSks} SKS semester depan. Kamu gak boleh dapat C.`;
+  let sksA = Math.ceil((neededNextPoints - 3.0 * nextSks) / 1.0);
+  sksA = Math.max(1, Math.min(nextSks, sksA));
+  const sksB = Math.max(0, nextSks - sksA);
+  if (neededNextPoints > nextSks * 4.0)
+    return `Target IPK ${targetCpa.toFixed(2)} butuh nilai di atas A di ${nextSks} SKS. Wajib dapat A di semua ${nextSks} SKS dan ulang MK bernilai rendah.`;
+  if (sksB === 0)
+    return `Kamu wajib dapat A di ${sksA} SKS. Kamu gak boleh dapat C.`;
+  return `Kamu wajib dapat A di ${sksA} SKS, sisanya minimal B (${sksB} SKS). Kamu gak boleh dapat C.`;
+}
+function applySuggestedTargetGpa(newTarget) {
+  const input = document.getElementById("targetCpaInput");
+  if (!input) return;
+  const clamped = Math.max(
+    Number(input.min || 2.0),
+    Math.min(Number(input.max || 4.0), Number(newTarget || 3.0)),
+  );
+  input.value = clamped.toFixed(2);
+  recalculateTargetSimulator();
+}
+function recalculateTargetSimulator() {
+  const targetInput = document.getElementById("targetCpaInput");
+  const nextSksInput = document.getElementById("nextSemSksInput");
+  const projIpsInput = document.getElementById("projectedIpsInput");
+  const targetCpa = Math.max(0, Math.min(4, Number(targetInput?.value || 3.5)));
+  const nextSks = Math.max(1, Math.min(24, Number(nextSksInput?.value || 20)));
+  const projIps = Math.max(0, Math.min(4, Number(projIpsInput?.value || 3.6)));
+  const targetCpaDisplay = document.getElementById("targetCpaDisplay");
+  const nextSemSksDisplay = document.getElementById("nextSemSksDisplay");
+  const projectedIpsDisplay = document.getElementById("projectedIpsDisplay");
+  if (targetCpaDisplay) targetCpaDisplay.textContent = targetCpa.toFixed(2);
+  if (nextSemSksDisplay) nextSemSksDisplay.textContent = `${nextSks} SKS`;
+  if (projectedIpsDisplay) projectedIpsDisplay.textContent = projIps.toFixed(2);
+  const ov = getAcademicOverview();
+  const cum = ov.hasData
+    ? {
+        hasData: true,
+        sks: ov.sksLulus,
+        points: ov.totalPoints,
+        gpa: ov.ipkLulus,
+      }
+    : getCumulativeSummary();
+  const reqIpsEl = document.getElementById("requiredIpsValue");
+  const projCpaEl = document.getElementById("projectedCpaValue");
+  const projHintEl = document.getElementById("projectedCpaHint");
+  const statusBadge = document.getElementById("targetStatusBadge");
+  const recText = document.getElementById("targetRecommendationText");
+  const guideContainer = document.getElementById(
+    "impossibleTargetGuideContainer",
+  );
+  if (!cum.hasData) {
+    if (reqIpsEl) reqIpsEl.textContent = "-";
+    if (projCpaEl) projCpaEl.textContent = "-";
+    if (projHintEl) projHintEl.textContent = "";
+    if (statusBadge) statusBadge.textContent = "Data Kosong";
+    if (recText)
+      recText.textContent = "Belum ada data, coba simulasi dari sini";
+    if (guideContainer) guideContainer.innerHTML = "";
+    return;
+  }
+  const newTotalSks = cum.sks + nextSks;
+  const reqIps = (targetCpa * newTotalSks - cum.points) / nextSks;
+  const projCpa = (cum.points + projIps * nextSks) / newTotalSks;
+  const maxPossibleCpaWithPerfectIps =
+    (cum.points + 4.0 * nextSks) / newTotalSks;
+  const lowCourses = ov.hasData
+    ? ov.activeAttentionCourses
+    : getAttentionCourses();
+  if (projCpaEl)
+    projCpaEl.textContent = appState.hideGpa ? "•••" : projCpa.toFixed(2);
+  if (projHintEl) {
+    const currentGpaFormatted = formatGpaValue(cum.gpa, cum.hasData);
+    projHintEl.textContent = `Kenapa cuma ${appState.hideGpa ? "•••" : projCpa.toFixed(2)}? Karena IPK lama kamu ${currentGpaFormatted} dengan ${cum.sks} SKS masih narik ke bawah. Wajar.`;
+  }
+  const isImpossible = reqIps > 4.0;
+  if (reqIpsEl) {
+    if (appState.hideGpa) reqIpsEl.textContent = "•••";
+    else if (isImpossible)
+      reqIpsEl.innerHTML = `<span class="text-rose-700">MUSTAHIL ❌</span>`;
+    else reqIpsEl.textContent = Math.max(0, reqIps).toFixed(2);
+  }
+  if (statusBadge) {
+    if (isImpossible) {
+      statusBadge.className =
+        "px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 text-[11px] font-extrabold";
+      statusBadge.textContent = "Target Terlalu Tinggi";
+    } else if (reqIps <= 0) {
+      statusBadge.className =
+        "px-2.5 py-1 rounded-full bg-sageSoft text-emeraldDark text-[11px] font-extrabold";
+      statusBadge.textContent = "Sudah Tercapai";
+    } else {
+      statusBadge.className =
+        "px-2.5 py-1 rounded-full bg-sageSoft text-emeraldDark text-[11px] font-extrabold";
+      statusBadge.textContent = "Rencana Aksi";
+    }
+  }
+  if (recText) {
+    if (isImpossible)
+      recText.textContent = `Target ${targetCpa.toFixed(2)} gak bisa dicapai cuma dengan ${nextSks} SKS semester depan. Kamu butuh IPS ${reqIps.toFixed(2)}, padahal maksimal 4.00.`;
+    else recText.textContent = buildCommandInstruction(targetCpa, nextSks, cum);
+  }
+  if (guideContainer) {
+    if (!isImpossible) {
+      guideContainer.innerHTML = "";
+    } else {
+      const flooredMaxTarget =
+        Math.floor(maxPossibleCpaWithPerfectIps * 100) / 100;
+      const suggestedTarget = Math.max(2.0, Math.min(4.0, flooredMaxTarget));
+      const lowCount = lowCourses.length;
+      guideContainer.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"><div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 flex flex-col justify-between gap-3"><div class="space-y-1"><p class="text-[11px] font-extrabold text-amber-900">Opsi 1: Turunin Targetnya</p><p class="text-xs text-slate-700 leading-relaxed">Kalau kamu dapat IPS 4.00 sempurna di ${nextSks} SKS, IPK maksimal kamu cuma jadi <strong class="tabular-nums">${suggestedTarget.toFixed(2)}</strong>. Mau ganti target ke ${suggestedTarget.toFixed(2)}?</p></div><button type="button" onclick="applySuggestedTargetGpa(${suggestedTarget})" class="flutter-tap w-fit px-3 py-1.5 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-extrabold cursor-pointer">Ganti Target ke ${suggestedTarget.toFixed(2)}</button></div><div class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/15 flex flex-col justify-between gap-3"><div class="space-y-1"><p class="text-[11px] font-extrabold text-emeraldDark">Opsi 2: Ulang MK Jelek + Ambil SKS</p><p class="text-xs text-slate-700 leading-relaxed">Biar bisa ke ${targetCpa.toFixed(2)}, kamu harus ulang ${lowCount} MK yang E/C itu dulu. Klik di sini buat liat efeknya.</p></div><button type="button" onclick="switchPage('attention')" class="flutter-tap w-fit px-3 py-1.5 rounded-xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-extrabold cursor-pointer">Lihat Efek Ulang MK</button></div></div>`;
+      refreshLucideIcons();
+    }
+  }
+}
+function renderTranscriptView() {
+  const semFilter = document.getElementById("transcriptSemesterFilter");
+  const refSelect = document.getElementById("reflectionSemesterSelect");
+  const refNote = document.getElementById("reflectionNoteInput");
+  const searchVal = (
+    document.getElementById("transcriptSearchInput")?.value || ""
+  )
+    .trim()
+    .toLowerCase();
+  const sems = getAvailableSemesters();
+  const currentFilterVal = semFilter?.value || "all";
+  if (semFilter)
+    semFilter.innerHTML =
+      `<option value="all">Semua Semester</option>` +
+      sems
+        .map(
+          (s) =>
+            `<option value="${s}" ${String(currentFilterVal) === String(s) ? "selected" : ""}>Semester ${s}</option>`,
+        )
+        .join("");
+  if (refSelect) {
+    const activeRefSem = Number(
+      refSelect.value || appState.activeSemester || 1,
+    );
+    refSelect.innerHTML = sems
+      .map(
+        (s) =>
+          `<option value="${s}" ${s === activeRefSem ? "selected" : ""}>Semester ${s}</option>`,
+      )
+      .join("");
+    if (refNote)
+      refNote.value = appState.reflections[String(refSelect.value)] || "";
+  }
+  const container = document.getElementById("transcriptCoursesContainer");
+  if (!container) return;
+  const filtered = (appState.courses || []).filter((c) => {
+    const matchSem =
+      currentFilterVal === "all" ||
+      Number(c.semester) === Number(currentFilterVal);
+    const matchQuery =
+      !searchVal ||
+      String(c.name || "")
+        .toLowerCase()
+        .includes(searchVal) ||
+      String(c.code || "")
+        .toLowerCase()
+        .includes(searchVal);
+    return matchSem && matchQuery;
+  });
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="bg-white rounded-3xl border border-emerald-950/10 p-6 text-center space-y-2"><div class="w-10 h-10 rounded-2xl bg-sageSoft text-emeraldDark flex items-center justify-center mx-auto"><i data-lucide="book-open" class="w-5 h-5"></i></div><p class="text-sm font-extrabold text-slate-900">Belum ada mata kuliah</p><p class="text-xs text-slate-500">Klik "Input KHS" atau "Upload PDF" untuk menambahkan data.</p></div>`;
+    refreshLucideIcons();
+    return;
+  }
+  const grouped = new Map();
+  filtered.forEach((c) => {
+    const s = Number(c.semester || 1);
+    if (!grouped.has(s)) grouped.set(s, []);
+    grouped.get(s).push(c);
+  });
+  container.innerHTML = Array.from(grouped.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([sem, list]) => {
+      const sum = calculateGpaFromCourses(list);
+      const rows = list
+        .map(
+          (c) =>
+            `<div class="py-2.5 flex items-center justify-between gap-3 border-t border-slate-100 first:border-t-0"><div class="min-w-0"><div class="flex items-center gap-2">${c.code ? `<span class="text-[10px] font-extrabold text-emerald-800 bg-sageSoft px-2 py-0.5 rounded-md">${escapeHtml(c.code)}</span>` : ""}<span class="text-[11px] font-bold text-slate-500">${c.sks} SKS</span></div><p class="text-xs sm:text-sm font-bold text-slate-900 truncate mt-0.5">${escapeHtml(c.name)}</p></div><div class="flex items-center gap-2 shrink-0"><span class="px-2.5 py-1 rounded-xl bg-sageCanvas text-slate-900 text-xs font-extrabold tabular-nums">${escapeHtml(c.grade)}</span><button type="button" onclick="openEditCourseModal(${c.id})" title="Edit" class="flutter-tap p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button><button type="button" onclick="deleteCourseItem(${c.id})" title="Hapus" class="flutter-tap p-1.5 rounded-lg hover:bg-rose-50 text-slate-500 hover:text-rose-600 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div></div>`,
+        )
+        .join("");
+      return `<div class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-2"><div class="flex items-center justify-between gap-2"><h3 class="text-xs sm:text-sm font-extrabold text-slate-900">Semester ${sem}</h3><span class="text-xs font-extrabold text-emeraldDark tabular-nums">IPS ${formatGpaValue(sum.gpa, sum.hasData)} · ${sum.sks} SKS</span></div><div>${rows}</div></div>`;
+    })
+    .join("");
+  refreshLucideIcons();
+}
+function handleTranscriptFilterChange() {
+  renderTranscriptView();
+}
+function handleReflectionSemesterChange() {
+  const sel = document.getElementById("reflectionSemesterSelect");
+  const note = document.getElementById("reflectionNoteInput");
+  if (sel && note) note.value = appState.reflections[String(sel.value)] || "";
+}
+async function saveReflectionNote() {
+  const sel = document.getElementById("reflectionSemesterSelect");
+  const note = document.getElementById("reflectionNoteInput");
+  const semester = Number(sel?.value || appState.activeSemester || 1);
+  const text = String(note?.value || "").trim();
   try {
-    setSyncBusy(true, "Menyimpan refleksi...");
-    const data = await callApi("save_reflection", { semester: sem, note });
-    applyWorkspaceData(data);
-    populateSemesterFilters();
-    document.getElementById("reflectionSemSelect").value = String(sem);
-    showToast(`Catatan refleksi Semester ${sem} tersimpan.`, "success");
+    const data = await callApi("save_reflection", { semester, note: text });
+    applyWorkspacePayload(data);
+    showToast(`Refleksi Semester ${semester} tersimpan.`, "success");
   } catch (err) {
-    showToast(err.message || "Gagal menyimpan refleksi.", "error");
-  } finally {
-    setSyncBusy(false);
+    showToast(err.message, "error");
   }
 }
-
-function openKhsModal(mode = "manual") {
+async function renderCurrentView() {
+  await loadViewTemplate(appState.activePage);
+  if (appState.activePage === "home") renderHomeView();
+  else if (appState.activePage === "attention") renderAttentionView();
+  else if (appState.activePage === "target") recalculateTargetSimulator();
+  else if (appState.activePage === "transcript") renderTranscriptView();
+}
+async function switchPage(pageName) {
+  if (!VIEW_TEMPLATES[pageName]) return;
+  appState.activePage = pageName;
+  localStorage.setItem(STORAGE_KEYS.ACTIVE_PAGE, pageName);
+  updateChromeUi();
+  await renderCurrentView();
+}
+async function selectActiveSemester(sem) {
+  appState.activeSemester = Number(sem || 1);
+  updateChromeUi();
+  if (appState.activePage === "home") renderHomeView();
+}
+function toggleHideGpa() {
+  appState.hideGpa = !appState.hideGpa;
+  localStorage.setItem(STORAGE_KEYS.HIDE_GPA, appState.hideGpa ? "1" : "0");
+  updateChromeUi();
+  if (appState.activePage === "home") renderHomeView();
+  else if (appState.activePage === "attention")
+    updateAttentionSimulationPreview();
+  else if (appState.activePage === "target") recalculateTargetSimulator();
+  else if (appState.activePage === "transcript") renderTranscriptView();
+}
+function populateCourseModalSelects(selectedSem = null, selectedGrade = "B") {
+  const semSel = document.getElementById("courseSemester");
+  const gradeSel = document.getElementById("courseGrade");
+  const maxSem = Math.max(8, ...getAvailableSemesters());
+  if (semSel) {
+    const targetSem = selectedSem ?? appState.activeSemester ?? 1;
+    semSel.innerHTML = Array.from({ length: maxSem }, (_, idx) => idx + 1)
+      .map(
+        (s) =>
+          `<option value="${s}" ${Number(s) === Number(targetSem) ? "selected" : ""}>Semester ${s}</option>`,
+      )
+      .join("");
+  }
+  if (gradeSel)
+    gradeSel.innerHTML = GRADE_ORDER.map(
+      (g) =>
+        `<option value="${g}" ${g === selectedGrade ? "selected" : ""}>${g} (${GRADE_POINTS[g].toFixed(1)})</option>`,
+    ).join("");
+}
+function switchKhsTab(tab) {
+  const isManual = tab !== "import";
+  const form = document.getElementById("manualCourseForm");
+  const panel = document.getElementById("pdfImportPanel");
+  const tabManual = document.getElementById("khsTabManual");
+  const tabImport = document.getElementById("khsTabImport");
+  if (form) form.classList.toggle("hidden", !isManual);
+  if (panel) panel.classList.toggle("hidden", isManual);
+  if (tabManual)
+    tabManual.className = isManual
+      ? "py-2 rounded-xl text-xs font-extrabold bg-white text-emeraldDark shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+      : "py-2 rounded-xl text-xs font-extrabold text-slate-600 flex items-center justify-center gap-1.5 cursor-pointer";
+  if (tabImport)
+    tabImport.className = !isManual
+      ? "py-2 rounded-xl text-xs font-extrabold bg-white text-emeraldDark shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+      : "py-2 rounded-xl text-xs font-extrabold text-slate-600 flex items-center justify-center gap-1.5 cursor-pointer";
+  refreshLucideIcons();
+}
+function openKhsModal(tab = "manual") {
   const modal = document.getElementById("khsModal");
-  const manualBox = document.getElementById("manualFormBox");
-  const importBox = document.getElementById("importFormBox");
-  const title = document.getElementById("khsModalTitle");
-  if (!modal || !manualBox || !importBox) return;
-
-  if (mode === "import") {
-    manualBox.classList.add("hidden");
-    importBox.classList.remove("hidden");
-    if (title) title.textContent = "Upload PDF / Impor Mata Kuliah";
-  } else {
-    document.getElementById("editCourseId").value = "";
-    document.getElementById("inpCode").value = "";
-    document.getElementById("inpName").value = "";
-    document.getElementById("inpSks").value = "3";
-    document.getElementById("inpGrade").value = "B";
-    manualBox.classList.remove("hidden");
-    importBox.classList.add("hidden");
-    if (title) title.textContent = "Input Mata Kuliah";
+  if (!modal) {
+    showToast("Modal KHS belum termuat.", "error");
+    return;
   }
-
+  document.getElementById("courseEditId").value = "";
+  document.getElementById("courseCode").value = "";
+  document.getElementById("courseName").value = "";
+  document.getElementById("courseSks").value = "3";
+  document.getElementById("saveCourseBtnLabel").textContent =
+    "Simpan Mata Kuliah";
+  populateCourseModalSelects(appState.activeSemester, "B");
+  switchKhsTab(tab);
   modal.classList.remove("hidden");
-  if (window.lucide) window.lucide.createIcons();
+  refreshLucideIcons();
 }
-
 function openEditCourseModal(courseId) {
-  const c = appState.courses.find((item) => item.id === courseId);
-  if (!c) return;
-
+  const course = (appState.courses || []).find(
+    (c) => Number(c.id) === Number(courseId),
+  );
+  if (!course) return;
   openKhsModal("manual");
-  document.getElementById("khsModalTitle").textContent = "Edit Mata Kuliah";
-  document.getElementById("editCourseId").value = String(c.id);
-  document.getElementById("inpSem").value = String(c.semester);
-  document.getElementById("inpCode").value = c.code || "";
-  document.getElementById("inpName").value = c.name || "";
-  document.getElementById("inpSks").value = String(c.sks);
-  document.getElementById("inpGrade").value = c.grade || "B";
+  document.getElementById("courseEditId").value = String(course.id);
+  document.getElementById("courseCode").value = course.code || "";
+  document.getElementById("courseName").value = course.name || "";
+  document.getElementById("courseSks").value = String(course.sks || 3);
+  document.getElementById("saveCourseBtnLabel").textContent =
+    "Perbarui Mata Kuliah";
+  populateCourseModalSelects(course.semester, course.grade);
 }
-
 function closeKhsModal() {
   document.getElementById("khsModal")?.classList.add("hidden");
 }
-
-async function saveCourseManual() {
-  const idVal = document.getElementById("editCourseId")?.value || "";
-  const semester = Number(document.getElementById("inpSem")?.value || 1);
-  const code = (document.getElementById("inpCode")?.value || "").trim();
-  const name = (document.getElementById("inpName")?.value || "").trim();
-  const sks = Number(document.getElementById("inpSks")?.value || 3);
-  const grade = document.getElementById("inpGrade")?.value || "B";
-
-  if (!name) {
+async function handleManualCourseSubmit(event) {
+  event.preventDefault();
+  const payload = {
+    id: document.getElementById("courseEditId")?.value || "",
+    semester: Number(document.getElementById("courseSemester")?.value || 1),
+    code: (document.getElementById("courseCode")?.value || "").trim(),
+    name: (document.getElementById("courseName")?.value || "").trim(),
+    sks: Number(document.getElementById("courseSks")?.value || 3),
+    grade: document.getElementById("courseGrade")?.value || "B",
+  };
+  if (!payload.name) {
     showToast("Nama mata kuliah wajib diisi.", "error");
     return;
   }
-
   try {
-    setSyncBusy(true, "Menyimpan matkul...");
-    const payload = { semester, code, name, sks, grade };
-    if (idVal) payload.id = Number(idVal);
-
     const data = await callApi("save_course", payload);
-    applyWorkspaceData(data);
+    applyWorkspacePayload(data);
     closeKhsModal();
-    renderAll();
-    showToast(
-      idVal ? "Mata kuliah diperbarui." : "Mata kuliah ditambahkan.",
-      "success",
-    );
+    updateChromeUi();
+    await renderCurrentView();
+    showToast("Mata kuliah tersimpan.", "success");
   } catch (err) {
-    showToast(err.message || "Gagal menyimpan mata kuliah.", "error");
-  } finally {
-    setSyncBusy(false);
+    showToast(err.message, "error");
   }
 }
-
-async function importCoursesText() {
-  const raw = document.getElementById("importText")?.value || "";
-  const lines = raw
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  const parsed = [];
-  lines.forEach((line) => {
-    const parts = line.split(",").map((p) => p.trim());
-    if (parts.length < 4) return;
-    const semester = Math.max(1, Math.min(14, Number(parts[0]) || 1));
-    const code = parts.length >= 5 ? parts[1] : "";
-    const name = parts.length >= 5 ? parts[2] : parts[1];
-    const sks = Math.max(
-      1,
-      Math.min(24, Number(parts.length >= 5 ? parts[3] : parts[2]) || 3),
-    );
-    const gradeRaw = (parts.length >= 5 ? parts[4] : parts[3]).toUpperCase();
-    const grade = GRADE_ORDER.includes(gradeRaw) ? gradeRaw : "B";
-    if (name) {
-      parsed.push({ semester, code, name, sks, grade });
-    }
-  });
-
-  if (parsed.length === 0) {
-    showToast(
-      "Format baris belum sesuai. Contoh: 1, TI101, Algoritma, 3, B+",
-      "error",
-    );
-    return;
-  }
-
-  try {
-    setSyncBusy(true, "Mengimpor data...");
-    const data = await callApi("bulk_add_courses", { courses: parsed });
-    applyWorkspaceData(data);
-    document.getElementById("importText").value = "";
-    closeKhsModal();
-    renderAll();
-    showToast(
-      `${data.inserted_count || parsed.length} mata kuliah berhasil diimpor.`,
-      "success",
-    );
-  } catch (err) {
-    showToast(err.message || "Gagal mengimpor mata kuliah.", "error");
-  } finally {
-    setSyncBusy(false);
-  }
-}
-
 async function deleteCourseItem(courseId) {
   try {
-    setSyncBusy(true, "Menghapus...");
-    const data = await callApi("delete_course", { id: courseId });
-    applyWorkspaceData(data);
-    renderAll();
-    showToast("Mata kuliah dihapus.", "success");
+    const data = await callApi("delete_course", { id: Number(courseId) });
+    applyWorkspacePayload(data);
+    updateChromeUi();
+    await renderCurrentView();
+    showToast("Mata kuliah dihapus.", "info");
   } catch (err) {
-    showToast(err.message || "Gagal menghapus mata kuliah.", "error");
-  } finally {
-    setSyncBusy(false);
+    showToast(err.message, "error");
   }
 }
-
 async function resetDemoData() {
-  if (!confirm("Kosongkan semua data mata kuliah pada kode akses ini?")) return;
+  if (!window.confirm("Hapus seluruh mata kuliah di perangkat ini?")) return;
   try {
-    setSyncBusy(true, "Mengosongkan...");
     const data = await callApi("clear_courses", {});
-    applyWorkspaceData(data);
-    appState.selectedRetakeIds.clear();
-    renderAll();
-    showToast("Semua data transkrip dikosongkan.", "info");
+    applyWorkspacePayload(data);
+    updateChromeUi();
+    await renderCurrentView();
+    showToast("Semua nilai telah dibersihkan.", "info");
   } catch (err) {
-    showToast(err.message || "Gagal mengosongkan data.", "error");
-  } finally {
-    setSyncBusy(false);
+    showToast(err.message, "error");
   }
 }
-
-function openProModal() {
-  const modal = document.getElementById("proModal");
-  const activeBox = document.getElementById("proActiveBox");
-  const label = document.getElementById("proStatusLabel");
-  if (!modal) return;
-
-  if (appState.student.plan_tier === "pro") {
-    activeBox?.classList.remove("hidden");
-    if (label) label.textContent = `Aktif: ${appState.student.plan_label}`;
-  } else {
-    activeBox?.classList.add("hidden");
-  }
-
-  modal.classList.remove("hidden");
-  if (window.lucide) window.lucide.createIcons();
-}
-
-function closeProModal() {
-  document.getElementById("proModal")?.classList.add("hidden");
-}
-
-async function activateProSim(planLabel) {
-  try {
-    setSyncBusy(true, "Mengaktifkan paket...");
-    const data = await callApi("set_plan", {
-      plan_tier: "pro",
-      plan_label: planLabel,
-    });
-    applyWorkspaceData(data);
-    renderAll();
-    openProModal();
-    showToast(`Paket "${planLabel}" diaktifkan (simulasi).`, "success");
-  } catch (err) {
-    showToast(err.message || "Gagal mengaktifkan paket.", "error");
-  } finally {
-    setSyncBusy(false);
-  }
-}
-
-async function deactivateProSim() {
-  try {
-    setSyncBusy(true, "Mengubah paket...");
-    const data = await callApi("set_plan", {
-      plan_tier: "trial",
-      plan_label: "Gratis / Uji Coba",
-    });
-    applyWorkspaceData(data);
-    renderAll();
-    openProModal();
-    showToast("Kembali ke paket Gratis / Uji Coba.", "info");
-  } catch (err) {
-    showToast(err.message || "Gagal mengubah paket.", "error");
-  } finally {
-    setSyncBusy(false);
-  }
-}
-
-function exportBackupJson() {
-  const payload = {
-    exported_at: new Date().toISOString(),
-    student: appState.student,
-    courses: appState.courses,
-    reflections: appState.reflections,
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `studikhs-${appState.student.access_code || "backup"}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast("Cadangan data (.json) diunduh.", "success");
-}
-
 function openProfileModal() {
   const modal = document.getElementById("profileModal");
-  if (!modal) return;
-  document.getElementById("inpStudentName").value =
-    appState.student.student_name || "Mahasiswa";
-  document.getElementById("inpTargetSks").value = String(
+  if (!modal) {
+    showToast("Modal profil belum termuat.", "error");
+    return;
+  }
+  document.getElementById("profileNameInput").value = String(
+    appState.student.student_name ?? "",
+  ).trim();
+  document.getElementById("profileEmailInput").value =
+    appState.student.email || "";
+  document.getElementById("profilePhoneInput").value =
+    appState.student.phone || "";
+  document.getElementById("profileNoteInput").value =
+    appState.student.nim_or_note || "";
+  document.getElementById("profileTargetSksInput").value = String(
     appState.student.target_sks || 144,
   );
-  document.getElementById("syncCodeDisplay").value =
-    appState.student.access_code || "";
-  document.getElementById("inpSwitchSyncCode").value = "";
   modal.classList.remove("hidden");
-  if (window.lucide) window.lucide.createIcons();
+  refreshLucideIcons();
 }
-
 function closeProfileModal() {
   document.getElementById("profileModal")?.classList.add("hidden");
 }
-
-async function saveProfileSettings() {
-  const studentName =
-    (document.getElementById("inpStudentName")?.value || "").trim() ||
-    "Mahasiswa";
-  const targetSks = Number(
-    document.getElementById("inpTargetSks")?.value || 144,
-  );
-
+async function handleProfileSave(event) {
+  event.preventDefault();
+  const payload = {
+    student_name: (
+      document.getElementById("profileNameInput")?.value || ""
+    ).trim(),
+    email: (document.getElementById("profileEmailInput")?.value || "").trim(),
+    phone: (document.getElementById("profilePhoneInput")?.value || "").trim(),
+    nim_or_note: (
+      document.getElementById("profileNoteInput")?.value || ""
+    ).trim(),
+    target_sks: Number(
+      document.getElementById("profileTargetSksInput")?.value || 144,
+    ),
+  };
   try {
-    setSyncBusy(true, "Menyimpan profil...");
-    const data = await callApi("save_profile", {
-      student_name: studentName,
-      target_sks: targetSks,
-    });
-    applyWorkspaceData(data);
+    const data = await callApi("save_profile", payload);
+    applyWorkspacePayload(data);
     closeProfileModal();
-    renderAll();
+    updateChromeUi();
+    await renderCurrentView();
     showToast("Profil & target SKS tersimpan.", "success");
   } catch (err) {
-    showToast(err.message || "Gagal menyimpan profil.", "error");
-  } finally {
-    setSyncBusy(false);
+    showToast(err.message, "error");
   }
 }
-
-function copySyncCode() {
-  const code = appState.student.access_code || "";
-  if (!code) return;
-  navigator.clipboard?.writeText(code);
-  showToast(`Kode akses ${code} disalin.`, "success");
+function openProModal() {}
+function closeProModal() {
+  document.getElementById("proModal")?.classList.add("hidden");
 }
-
-async function switchDeviceToken() {
-  const rawCode = (document.getElementById("inpSwitchSyncCode")?.value || "")
-    .trim()
-    .toUpperCase();
-  if (!rawCode) {
-    showToast("Masukkan kode akses terlebih dahulu.", "error");
+async function activateProPlan() {}
+async function resetToTrialPlan() {}
+function bindGlobalActions() {
+  window.logoutAccount = logoutAccount;
+  window.switchPage = switchPage;
+  window.selectActiveSemester = selectActiveSemester;
+  window.toggleHideGpa = toggleHideGpa;
+  window.openKhsModal = openKhsModal;
+  window.openEditCourseModal = openEditCourseModal;
+  window.closeKhsModal = closeKhsModal;
+  window.switchKhsTab = switchKhsTab;
+  window.handleManualCourseSubmit = handleManualCourseSubmit;
+  window.deleteCourseItem = deleteCourseItem;
+  window.resetDemoData = resetDemoData;
+  window.openProfileModal = openProfileModal;
+  window.closeProfileModal = closeProfileModal;
+  window.handleProfileSave = handleProfileSave;
+  window.openProModal = openProModal;
+  window.closeProModal = closeProModal;
+  window.activateProPlan = activateProPlan;
+  window.resetToTrialPlan = resetToTrialPlan;
+  window.toggleMarkRetake = toggleMarkRetake;
+  window.setRetakeDraft = setRetakeDraft;
+  window.applyRetakeSimulation = applyRetakeSimulation;
+  window.applySuggestedTargetGpa = applySuggestedTargetGpa;
+  window.recalculateTargetSimulator = recalculateTargetSimulator;
+  window.recalculateHomeSem7Simulation = recalculateHomeSem7Simulation;
+  window.answerRetakeConfirmation = answerRetakeConfirmation;
+  window.resetRetakeConfirmations = resetRetakeConfirmations;
+  window.linkRetakeCourse = linkRetakeCourse;
+  window.handleTranscriptFilterChange = handleTranscriptFilterChange;
+  window.handleReflectionSemesterChange = handleReflectionSemesterChange;
+  window.saveReflectionNote = saveReflectionNote;
+  document.addEventListener("click", (event) => {
+    const logoutTrigger = event.target.closest('[onclick*="logoutAccount"]');
+    if (logoutTrigger) {
+      event.preventDefault();
+      logoutAccount();
+    }
+  });
+}
+async function initStudiKhsApp() {
+  bindGlobalActions();
+  const code = getSavedAccessCode();
+  if (!code) {
+    window.location.replace("login.html");
     return;
   }
-
   try {
-    setSyncBusy(true, "Memuat data kode...");
-    const data = await callApi("switch_code", {}, rawCode);
-    applyWorkspaceData(data);
-    appState.selectedRetakeIds.clear();
-    closeProfileModal();
-    renderAll();
-    showToast(
-      `Data dimuat untuk kode ${appState.student.access_code}.`,
-      "success",
-    );
+    await loadModalTemplates();
+    const data = await callApi("bootstrap", null, code);
+    applyWorkspacePayload(data);
+    updateChromeUi();
+    await renderCurrentView();
   } catch (err) {
-    showToast(err.message || "Kode akses tidak ditemukan.", "error");
-  } finally {
-    setSyncBusy(false);
+    console.error("Gagal memuat workspace:", err);
+    const summaryEl = document.getElementById("oneLineSummary");
+    if (summaryEl)
+      summaryEl.textContent = `Gagal memuat: ${err.message || "Periksa server & file views"}`;
+    showToast(err.message || "Gagal memuat workspace.", "error");
   }
 }
-
-function renderAll() {
-  renderHeaderAndPlan();
-  renderHome();
-  if (appState.activePage === "attention") renderAttentionPage();
-  if (appState.activePage === "target") renderTargetSimulator();
-  if (appState.activePage === "transcript") {
-    populateSemesterFilters();
-    renderTranscript();
-    loadReflectionInput();
-  }
-  if (window.lucide) {
-    window.lucide.createIcons();
-  }
-}
-
-document.addEventListener("DOMContentLoaded", async () => {
-  switchPage(appState.activePage);
-  try {
-    setSyncBusy(true, "Memuat dari MySQL...");
-    const data = await callApi("bootstrap");
-    applyWorkspaceData(data);
-  } catch (err) {
-    showToast(
-      err.message ||
-        "Tidak dapat terhubung ke api.php / MySQL. Cek konfigurasi server.",
-      "error",
-    );
-  } finally {
-    setSyncBusy(false);
-    renderAll();
-  }
-});
+document.addEventListener("DOMContentLoaded", initStudiKhsApp);

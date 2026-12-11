@@ -1,0 +1,52 @@
+<section class="space-y-4">
+  <div
+    class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+  >
+    <div class="space-y-1">
+      <div class="flex items-center gap-2">
+        <span
+          class="w-7 h-7 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center"
+        >
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        </span>
+        <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
+          Perlu Perhatian (Semua Semester)
+        </h2>
+        <span
+          id="attentionCountBadge"
+          class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold tabular-nums"
+          >0 MK</span
+        >
+      </div>
+      <p class="text-xs text-slate-500">
+        Daftar mata kuliah bernilai C atau E dari seluruh semester — simulasi
+        saja, tidak mengubah transkrip asli.
+      </p>
+    </div>
+
+    <div
+      class="flex items-center gap-3 bg-sageCanvas border border-emerald-900/10 px-3.5 py-2.5 rounded-2xl shrink-0"
+    >
+      <div>
+        <p class="text-[10px] font-bold text-slate-500 uppercase">
+          Proyeksi IPK Simulasi
+        </p>
+        <p
+          id="retakeSimCpa"
+          class="text-base font-extrabold text-emeraldDark tabular-nums"
+        >
+          -
+        </p>
+      </div>
+      <button
+        type="button"
+        onclick="applyRetakeSimulation()"
+        class="flutter-tap px-3 py-2 rounded-xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-extrabold cursor-pointer"
+      >
+        Simulasi
+      </button>
+    </div>
+  </div>
+
+  <div id="attentionListContainer" class="space-y-2.5"></div>
+</section>

@@ -1,7 +1,14 @@
+const APP_BRAND = {
+  name: "StudiKHS",
+  domain: "studikhs.vercel.app",
+  url: "https://studikhs.vercel.app",
+};
+
 const STORAGE_KEYS = {
-  ACCESS_CODE: "studikhs_access_code_v1",
-  HIDE_GPA: "studikhs_hide_gpa_v1",
-  ACTIVE_PAGE: "studikhs_active_page_v1",
+  ACCESS_CODE: "studikhs_local_session",
+  ACTIVE_PAGE: "studikhs_active_page",
+  HIDE_GPA: "studikhs_hide_gpa",
+  LOCAL_DATA: "studikhs_local_workspace_v1",
 };
 
 const GRADE_POINTS = {
@@ -18,25 +25,49 @@ const GRADE_POINTS = {
 };
 
 const GRADE_ORDER = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "D", "E"];
-const LOW_GRADES = ["C+", "C", "D", "E"];
-const HIGH_GRADES = ["A+", "A", "A-"];
 
 const GRADE_COLORS = {
   "A+": "#134E2E",
   A: "#166534",
   "A-": "#228B53",
-  "B+": "#10B981",
-  B: "#14B8A6",
-  "B-": "#06B6D4",
-  "C+": "#F59E0B",
-  C: "#F97316",
-  D: "#EF4444",
-  E: "#991B1B",
+  "B+": "#2E7D32",
+  B: "#0284C7",
+  "B-": "#0EA5E9",
+  "C+": "#D97706",
+  C: "#F59E0B",
+  D: "#EA580C",
+  E: "#DC2626",
 };
 
 const MOTIVATIONAL_QUOTES = [
-  "Evaluasi nilai bukan untuk menghakimi masa lalu, tapi menyusun strategi KRS yang lebih terukur.",
-  "Satu mata kuliah 3 SKS yang diperbaiki nilainya sering berdampak lebih besar daripada sekadar menambah beban.",
-  "Catat hambatan tiap semester selagi masih segar—itu bekal terbaik sebelum menyusun rencana studi berikutnya.",
-  "Konsistensi per semester jauh lebih menenangkan daripada kejar target mendadak di akhir masa studi.",
+  "Fokus satu semester dulu—data rapi bikin keputusan kuliah jauh lebih tenang.",
+  "Cek mata kuliah bernilai tanggung lebih awal sebelum numpuk di akhir.",
+  "Target IPK bukan sekadar angka, tapi peta jalan buat nyusun SKS semester depan.",
 ];
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function showToast(message, type = "info") {
+  const container = document.getElementById("toastContainer");
+  if (!container) return;
+
+  const palette =
+    type === "error"
+      ? "bg-rose-600 text-white"
+      : type === "success"
+        ? "bg-emeraldDark text-white"
+        : "bg-slate-900 text-white";
+
+  const el = document.createElement("div");
+  el.className = `px-4 py-3 rounded-2xl text-xs font-bold shadow-lg pointer-events-auto ${palette}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}

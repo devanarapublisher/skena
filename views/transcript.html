@@ -1,0 +1,146 @@
+<section id="page-transcript" class="space-y-4">
+  <!-- Filter Semester, Pencarian & Tombol Aksi -->
+  <div
+    class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-3.5"
+  >
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <div class="flex items-center gap-2.5">
+        <div
+          class="w-9 h-9 rounded-2xl bg-sageSoft text-emeraldDark flex items-center justify-center shrink-0"
+        >
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
+            Transkrip &amp; Refleksi Semester
+          </h2>
+          <p class="text-[11px] text-slate-500">
+            Kelola nilai mata kuliah per semester dan catatan evaluasi
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onclick="openKhsModal('manual')"
+          class="flutter-tap px-3 py-2 rounded-xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Tambah MK</span>
+        </button>
+        <button
+          type="button"
+          onclick="openKhsModal('import')"
+          class="flutter-tap px-3 py-2 rounded-xl bg-sageSoft hover:bg-emerald-100 text-emeraldDark text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+          <span>Impor PDF</span>
+        </button>
+        <button
+          type="button"
+          onclick="resetDemoData()"
+          class="flutter-tap px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/70 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Hapus Semua Nilai</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Baris Filter Semester & Pencarian -->
+    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+      <div class="sm:col-span-4">
+        <label for="transcriptSemesterFilter" class="sr-only"
+          >Filter Semester</label
+        >
+        <div class="relative flex items-center">
+          <i
+            data-lucide="filter"
+            class="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none"
+          ></i>
+          <select
+            id="transcriptSemesterFilter"
+            onchange="handleTranscriptFilterChange()"
+            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-emeraldDark focus:outline-none text-xs font-bold bg-white cursor-pointer"
+          >
+            <option value="all">Semua Semester</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sm:col-span-8">
+        <label for="transcriptSearchInput" class="sr-only"
+          >Cari Mata Kuliah</label
+        >
+        <div class="relative flex items-center">
+          <i
+            data-lucide="search"
+            class="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none"
+          ></i>
+          <input
+            type="text"
+            id="transcriptSearchInput"
+            oninput="handleTranscriptFilterChange()"
+            placeholder="Cari nama atau kode mata kuliah..."
+            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 focus:border-emeraldDark focus:outline-none text-xs"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daftar Mata Kuliah per Semester -->
+  <div id="transcriptCoursesContainer" class="space-y-3"></div>
+
+  <!-- Refleksi Semester -->
+  <div
+    class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-3"
+  >
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+    >
+      <div class="flex items-center gap-2.5">
+        <div
+          class="w-8 h-8 rounded-2xl bg-sageSoft text-emeraldDark flex items-center justify-center shrink-0"
+        >
+          <i data-lucide="notebook-pen" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">
+            Catatan Refleksi Semester
+          </h3>
+          <p class="text-[11px] text-slate-500">
+            Evaluasi kendala belajar &amp; rencana perbaikan tiap semester
+          </p>
+        </div>
+      </div>
+
+      <select
+        id="reflectionSemesterSelect"
+        onchange="handleReflectionSemesterChange()"
+        class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white cursor-pointer self-start sm:self-center"
+      ></select>
+    </div>
+
+    <textarea
+      id="reflectionNoteInput"
+      rows="3"
+      placeholder="Tulis catatan evaluasi semester ini (misalnya: mata kuliah yang butuh latihan soal lebih banyak, manajemen waktu, dll.)..."
+      class="w-full p-3 rounded-2xl border border-slate-200 focus:border-emeraldDark focus:outline-none text-xs sm:text-sm leading-relaxed"
+    ></textarea>
+
+    <div class="flex justify-end">
+      <button
+        type="button"
+        onclick="saveReflectionNote()"
+        class="flutter-tap px-4 py-2 rounded-xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+      >
+        <i data-lucide="save" class="w-3.5 h-3.5"></i>
+        <span>Simpan Refleksi</span>
+      </button>
+    </div>
+  </div>
+</section>

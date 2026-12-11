@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#134E2E" />
+    <meta property="og:url" content="https://studikhs.vercel.app" />
+    <title>Masuk &amp; Daftar — StudiKHS</title>
+    <link rel="canonical" href="https://studikhs.vercel.app/login.html" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="css/style.css" />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', "Inter", "sans-serif"],
+              mono: ["Inter", "monospace"],
+            },
+            colors: {
+              sageCanvas: "#F6F9F7",
+              sageSoft: "#EAF3EC",
+              emeraldDark: "#134E2E",
+              emeraldLeaf: "#228B53",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+
+  <body
+    class="min-h-[100dvh] bg-sageCanvas text-slate-900 flex items-center justify-center p-4"
+  >
+    <div
+      id="toastContainer"
+      class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"
+    ></div>
+
+    <main
+      class="relative z-10 w-full max-w-md bg-white rounded-3xl border border-emerald-950/10 shadow-xl shadow-emerald-950/5 p-6 sm:p-7 space-y-5"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div
+            class="w-10 h-10 rounded-2xl bg-emeraldDark text-white flex items-center justify-center shrink-0"
+          >
+            <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base font-extrabold text-slate-900 truncate">
+              StudiKHS
+            </h1>
+            <p class="text-[11px] text-slate-500 truncate">
+              studikhs.vercel.app
+            </p>
+          </div>
+        </div>
+        <span
+          class="px-2.5 py-1 rounded-full bg-sageSoft text-emeraldDark text-[10px] font-extrabold shrink-0"
+        >
+          Simpan di HP
+        </span>
+      </div>
+
+      <div
+        class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-sageCanvas border border-emerald-900/10"
+      >
+        <button
+          type="button"
+          id="tabLoginBtn"
+          onclick="switchAuthTab('login')"
+          class="py-2 rounded-xl text-xs font-extrabold bg-white text-emeraldDark shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <i data-lucide="log-in" class="w-3.5 h-3.5"></i>
+          <span>Masuk</span>
+        </button>
+        <button
+          type="button"
+          id="tabRegisterBtn"
+          onclick="switchAuthTab('register')"
+          class="py-2 rounded-xl text-xs font-extrabold text-slate-600 flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+          <span>Daftar</span>
+        </button>
+      </div>
+
+      <form
+        id="loginForm"
+        onsubmit="handleLoginSubmit(event)"
+        class="space-y-4"
+      >
+        <div class="space-y-1.5">
+          <label
+            for="loginIdentifier"
+            class="text-xs font-bold text-slate-700 flex items-center gap-1.5"
+          >
+            <i data-lucide="mail" class="w-3.5 h-3.5 text-emeraldDark"></i>
+            <span>Email atau Nomor HP</span>
+          </label>
+          <input
+            type="text"
+            id="loginIdentifier"
+            required
+            placeholder="contoh@email.com atau 0812xxxxxxxx"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emeraldDark focus:outline-none text-sm"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="flutter-tap w-full py-3 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          <span>Masuk ke Workspace</span>
+        </button>
+      </form>
+
+      <form
+        id="registerForm"
+        onsubmit="handleRegisterSubmit(event)"
+        class="hidden space-y-3.5"
+      >
+        <div class="space-y-1">
+          <label
+            for="regName"
+            class="text-xs font-bold text-slate-700 flex items-center gap-1.5"
+          >
+            <i data-lucide="user" class="w-3.5 h-3.5 text-emeraldDark"></i>
+            <span>Nama Lengkap</span>
+          </label>
+          <input
+            type="text"
+            id="regName"
+            required
+            placeholder="Nama lengkap kamu"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emeraldDark focus:outline-none text-sm"
+          />
+        </div>
+
+        <div class="space-y-1">
+          <label
+            for="regPhone"
+            class="text-xs font-bold text-slate-700 flex items-center gap-1.5"
+          >
+            <i data-lucide="phone" class="w-3.5 h-3.5 text-emeraldDark"></i>
+            <span>Nomor HP</span>
+          </label>
+          <input
+            type="tel"
+            id="regPhone"
+            required
+            placeholder="0812xxxxxxxx"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emeraldDark focus:outline-none text-sm"
+          />
+        </div>
+
+        <div class="space-y-1">
+          <label
+            for="regEmail"
+            class="text-xs font-bold text-slate-700 flex items-center gap-1.5"
+          >
+            <i data-lucide="mail" class="w-3.5 h-3.5 text-emeraldDark"></i>
+            <span>Email</span>
+          </label>
+          <input
+            type="email"
+            id="regEmail"
+            required
+            placeholder="nama@email.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emeraldDark focus:outline-none text-sm"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="flutter-tap w-full py-3 rounded-2xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>Simpan &amp; Mulai</span>
+        </button>
+      </form>
+
+      <div class="relative flex items-center justify-center">
+        <div class="border-t border-slate-200 w-full"></div>
+        <span class="bg-white px-3 text-[11px] font-semibold text-slate-400"
+          >atau</span
+        >
+      </div>
+
+      <button
+        type="button"
+        onclick="handleGoogleLogin()"
+        class="flutter-tap w-full py-2.5 px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <i data-lucide="chrome" class="w-4 h-4 text-emeraldDark"></i>
+        <span>Lanjutkan dengan Google</span>
+      </button>
+    </main>
+
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+      if (typeof getSavedAccessCode === "function" && getSavedAccessCode()) {
+        window.location.replace("index.html");
+      }
+      if (window.lucide && typeof window.lucide.createIcons === "function") {
+        window.lucide.createIcons();
+      }
+    </script>
+  </body>
+</html>
