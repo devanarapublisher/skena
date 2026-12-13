@@ -1,3 +1,5 @@
+const SIM_COURSES_STORAGE_KEY = "studikhs_sim_sem7_courses_v1";
+
 function normalizeCourseName(name = "") {
   return String(name).toLowerCase().replace(/\s+/g, " ").trim();
 }
@@ -289,6 +291,432 @@ function getAcademicOverview() {
   };
 }
 
+// === SIMULASI SEM 7 (TERPISAH DARI TRANSKRIP ASLI) ===
+function loadSimCoursesFromStorage() {
+  try {
+    const raw = JSON.parse(
+      localStorage.getItem(SIM_COURSES_STORAGE_KEY) || "[]",
+    );
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((c, idx) => ({
+        id: Number(c?.id || Date.now() + idx),
+        name: String(c?.name || "").trim(),
+        sks: Math.max(1, Number(c?.sks || 3)),
+        predictedGrade: normalizeClientGrade(c?.predictedGrade || "B+"),
+      }))
+      .filter((c) => c.name.length > 0);
+  } catch (_e) {
+    return [];
+  }
+}
+
+function saveSimCoursesToStorage(list) {
+  try {
+    localStorage.setItem(SIM_COURSES_STORAGE_KEY, JSON.stringify(list || []));
+  } catch (_e) {}
+}
+
+function ensureSimCoursesState() {
+  if (!Array.isArray(appState.simCourses)) {
+    appState.simCourses = loadSimCoursesFromStorage();
+  }
+  return appState.simCourses;
+}
+
+function addSimCourse(name, sks, predictedGrade = "B+") {
+  const cleanName = String(name || "").trim();
+  const cleanSks = Math.max(1, Math.min(24, Number(sks || 3)));
+  const cleanGrade = normalizeClientGrade(predictedGrade || "B+");
+
+  if (!cleanName) {
+    showToast("Isi nama mata kuliah Sem 7 dulu.", "error");
+    return;
+  }
+
+  const list = ensureSimCoursesState();
+  list.push({
+    id: Date.now() + Math.floor(Math.random() * 1000),
+    name: cleanName,
+    sks: cleanSks,
+    predictedGrade: cleanGrade,
+  });
+  saveSimCoursesToStorage(list);
+  renderSimSem7();
+}
+
+function removeSimCourse(simId) {
+  const targetId = Number(simId);
+  const list = ensureSimCoursesState().filter((c) => Number(c.id) !== targetId);
+  appState.simCourses = list;
+  saveSimCoursesToStorage(list);
+  renderSimSem7();
+}
+
+function clearSimCourses() {
+  appState.simCourses = [];
+  saveSimCoursesToStorage([]);
+  renderSimSem7();
+}
+
+function getSimSem7Projection() {
+  const ov = getAcademicOverview();
+  const simList = ensureSimCoursesState();
+  let simSks = 0;
+  let simPoints = 0;
+
+  simList.forEach((c) => {
+    const sks = Math.max(0, Number(c.sks || 0));
+    const pt = getGradePoint(c.predictedGrade);
+    simSks += sks;
+    simPoints += pt * sks;
+  });
+
+  const basePoints = ov.hasData ? Number(ov.totalPoints || 0) : 0;
+  const baseSksLulus = ov.hasData ? Number(ov.sksLulus || 0) : 0;
+  const targetSks = Math.max(
+    1,
+    Number(ov.targetSks || appState.student?.target_sks || 144),
+  );
+
+  const totalCombinedSks = baseSksLulus + simSks;
+  const projectedIpk =
+    totalCombinedSks > 0 ? (basePoints + simPoints) / totalCombinedSks : 0;
+  const projectedSksLulus = baseSksLulus + simSks;
+  const projectedSisa = Math.max(0, targetSks - projectedSksLulus);
+  const avgPredictedIps = simSks > 0 ? simPoints / simSks : 0;
+
+  return {
+    hasSimCourses: simList.length > 0,
+    baseIpk: ov.hasData ? Number(ov.ipkLulus || 0) : 0,
+    baseSksLulus,
+    targetSks,
+    simCount: simList.length,
+    simSks,
+    simPoints,
+    avgPredictedIps,
+    projectedIpk,
+    projectedSksLulus,
+    projectedSisa,
+  };
+}
+
+async function promoteSimCoursesToTranscript() {
+  const checkbox = document.getElementById("simSiakadConfirmedCheckbox");
+  if (!checkbox || !checkbox.checked) {
+    showToast(
+      "Centang dulu 'Nilai ini udah keluar di SIAKAD' sebelum menjadikan nilai asli.",
+      "error",
+    );
+    return;
+  }
+
+  const simList = ensureSimCoursesState();
+  if (simList.length === 0) {
+    showToast("Belum ada MK simulasi Sem 7 untuk dipindahkan.", "info");
+    return;
+  }
+
+  const targetSemester = Math.max(
+    7,
+    Number(
+      getLatestTranscriptSemester(appState.courses, appState.student) || 7,
+    ),
+  );
+
+  let movedCount = 0;
+  for (const item of simList) {
+    const payload = {
+      id: "",
+      semester: targetSemester,
+      code: "",
+      name: item.name,
+      sks: Number(item.sks || 3),
+      grade: normalizeClientGrade(item.predictedGrade),
+    };
+
+    try {
+      const serverData = await callApi("save_course", payload);
+      if (serverData && serverData.student) {
+        applyWorkspacePayload(serverData);
+      } else {
+        appState.courses = [
+          ...(appState.courses || []),
+          { ...payload, id: Date.now() + movedCount + 1 },
+        ];
+      }
+    } catch (_apiErr) {
+      appState.courses = [
+        ...(appState.courses || []),
+        { ...payload, id: Date.now() + movedCount + 1 },
+      ];
+    }
+    movedCount += 1;
+  }
+
+  appState.simCourses = [];
+  saveSimCoursesToStorage([]);
+  if (checkbox) checkbox.checked = false;
+
+  updateChromeUi();
+  await renderCurrentView();
+  showToast(
+    `${movedCount} MK Sem 7 berhasil masuk ke Transkrip sebagai nilai asli.`,
+    "success",
+  );
+}
+
+function handleSimSem7FormSubmit(event) {
+  event.preventDefault();
+  const nameInput = document.getElementById("simCourseNameInput");
+  const sksInput = document.getElementById("simCourseSksInput");
+  const gradeSelect = document.getElementById("simCourseGradeInput");
+
+  const name = String(nameInput?.value || "").trim();
+  const sks = Number(sksInput?.value || 3);
+  const grade = normalizeClientGrade(gradeSelect?.value || "B+");
+
+  if (!name) {
+    showToast("Nama MK Sem 7 wajib diisi.", "error");
+    nameInput?.focus();
+    return;
+  }
+
+  addSimCourse(name, sks, grade);
+  if (nameInput) {
+    nameInput.value = "";
+    nameInput.focus();
+  }
+}
+
+function renderSimSem7PanelHtml() {
+  const simList = ensureSimCoursesState();
+  const proj = getSimSem7Projection();
+  const gradeChoices = ["A", "A-", "B+", "B", "C+", "C"];
+
+  const rowsHtml =
+    simList.length === 0
+      ? `<div class="rounded-2xl bg-amber-100/50 border border-amber-200/80 p-3.5 text-center space-y-1">
+           <p class="text-xs font-extrabold text-amber-950">Belum ada MK simulasi Sem 7</p>
+           <p class="text-[11px] text-amber-900/80">Masukkan MK Sem 7 (contoh: Skripsi 6 SKS, prediksi A-) di form di atas. Tidak akan masuk ke Transkrip asli.</p>
+         </div>`
+      : `<div class="space-y-2">
+           ${simList
+             .map((c) => {
+               const pt = getGradePoint(c.predictedGrade);
+               const linePts = (pt * Number(c.sks || 0)).toFixed(1);
+               return `
+                 <div class="rounded-2xl bg-white/95 border border-amber-200 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                   <div class="min-w-0">
+                     <div class="flex flex-wrap items-center gap-1.5">
+                       <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-950 text-[10px] font-extrabold tabular-nums">Prediksi ${escapeHtml(c.predictedGrade)}</span>
+                       <span class="text-[11px] font-bold text-slate-600 tabular-nums">${Number(c.sks || 0)} SKS · ${linePts} poin</span>
+                     </div>
+                     <p class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">${escapeHtml(c.name)}</p>
+                   </div>
+                   <button
+                     type="button"
+                     onclick="removeSimCourse(${c.id})"
+                     title="Hapus MK simulasi"
+                     class="flutter-tap p-1.5 rounded-lg hover:bg-rose-50 text-slate-500 hover:text-rose-600 shrink-0 cursor-pointer"
+                   >
+                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                   </button>
+                 </div>
+               `;
+             })
+             .join("")}
+         </div>`;
+
+  const projIpkText = proj.hasSimCourses
+    ? appState.hideGpa
+      ? "•••"
+      : proj.projectedIpk.toFixed(2)
+    : "-";
+  const baseIpkText = appState.hideGpa ? "•••" : proj.baseIpk.toFixed(2);
+  const summarySentence = proj.hasSimCourses
+    ? `Kalau prediksi kamu bener, IPK kamu ${
+        proj.projectedIpk >= proj.baseIpk ? "naik dari" : "berubah dari"
+      } <b>${baseIpkText} → ${projIpkText}</b>, SKS Lulus jadi <b>${proj.projectedSksLulus} / ${proj.targetSks}</b>, Sisa tinggal <b>${proj.projectedSisa} SKS</b>.`
+    : `Tambahkan MK Sem 7 di atas untuk melihat proyeksi IPK, SKS lulus, dan sisa SKS tanpa mengubah transkrip asli.`;
+
+  return `
+    <section
+      id="simSem7Card"
+      class="rounded-3xl bg-amber-50/90 border border-amber-200 p-4 sm:p-5 space-y-4"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-1 rounded-full bg-amber-900 text-amber-50 text-[10px] font-extrabold uppercase tracking-wider">
+            SIMULASI - Bukan Nilai Asli
+          </span>
+          <h3 class="text-sm font-extrabold text-amber-950">
+            Simulasi Sem 7 (Terpisah dari Transkrip)
+          </h3>
+        </div>
+        ${
+          simList.length > 0
+            ? `<button
+                 type="button"
+                 onclick="clearSimCourses()"
+                 class="flutter-tap px-2.5 py-1 rounded-xl bg-white/90 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-amber-200 text-[11px] font-extrabold cursor-pointer"
+               >Reset Simulasi</button>`
+            : ""
+        }
+      </div>
+
+      <form
+        id="simSem7Form"
+        onsubmit="handleSimSem7FormSubmit(event)"
+        class="grid grid-cols-1 sm:grid-cols-12 gap-2.5"
+      >
+        <div class="sm:col-span-5">
+          <label for="simCourseNameInput" class="block text-[11px] font-bold text-amber-950 mb-1">
+            Nama MK Sem 7
+          </label>
+          <input
+            id="simCourseNameInput"
+            type="text"
+            placeholder="Contoh: Skripsi"
+            class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+          />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label for="simCourseSksInput" class="block text-[11px] font-bold text-amber-950 mb-1">
+            SKS
+          </label>
+          <input
+            id="simCourseSksInput"
+            type="number"
+            min="1"
+            max="24"
+            value="6"
+            class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+          />
+        </div>
+
+        <div class="sm:col-span-3">
+          <label for="simCourseGradeInput" class="block text-[11px] font-bold text-amber-950 mb-1">
+            Prediksi Nilai
+          </label>
+          <select
+            id="simCourseGradeInput"
+            class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+          >
+            ${gradeChoices
+              .map(
+                (g, idx) =>
+                  `<option value="${g}" ${idx === 2 ? "selected" : ""}>${g} (${getGradePoint(g).toFixed(1)})</option>`,
+              )
+              .join("")}
+          </select>
+        </div>
+
+        <div class="sm:col-span-2 flex items-end">
+          <button
+            type="submit"
+            class="flutter-tap w-full py-2 px-3 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Tambah</span>
+          </button>
+        </div>
+      </form>
+
+      ${rowsHtml}
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="rounded-2xl bg-white/95 border border-amber-200 p-3">
+          <p class="text-[10px] font-bold text-amber-900/80">Proyeksi IPK Lulus</p>
+          <p id="simProjectedIpkValue" class="text-base font-extrabold text-amber-950 tabular-nums mt-0.5">
+            ${projIpkText}
+          </p>
+          <p class="text-[10px] text-slate-500 tabular-nums mt-0.5">
+            Poin Sem 7: ${proj.simPoints.toFixed(1)} (${proj.simSks} SKS)
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-white/95 border border-amber-200 p-3">
+          <p class="text-[10px] font-bold text-amber-900/80">Proyeksi SKS Lulus</p>
+          <p id="simProjectedSksValue" class="text-base font-extrabold text-amber-950 tabular-nums mt-0.5">
+            ${proj.hasSimCourses ? `${proj.projectedSksLulus} / ${proj.targetSks} SKS` : `${proj.baseSksLulus} / ${proj.targetSks} SKS`}
+          </p>
+          <p class="text-[10px] text-slate-500 tabular-nums mt-0.5">
+            Transkrip asli: ${proj.baseSksLulus} SKS
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-white/95 border border-amber-200 p-3">
+          <p class="text-[10px] font-bold text-amber-900/80">Proyeksi Sisa</p>
+          <p id="simProjectedRemValue" class="text-base font-extrabold text-amber-950 tabular-nums mt-0.5">
+            ${proj.projectedSisa} SKS lagi
+          </p>
+          <p class="text-[10px] text-slate-500 tabular-nums mt-0.5">
+            Target lulus: ${proj.targetSks} SKS
+          </p>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white/90 border border-amber-200 p-3 text-xs text-slate-800 leading-relaxed">
+        ${summarySentence}
+      </div>
+
+      <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-amber-200/80">
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-amber-950 cursor-pointer select-none">
+          <input
+            id="simSiakadConfirmedCheckbox"
+            type="checkbox"
+            onchange="syncSimPromoteButtonState()"
+            class="w-4 h-4 rounded border-amber-400 text-emeraldDark focus:ring-emeraldDark cursor-pointer"
+          />
+          <span>Nilai ini udah keluar di SIAKAD</span>
+        </label>
+
+        <button
+          id="simPromoteToRealBtn"
+          type="button"
+          disabled
+          onclick="promoteSimCoursesToTranscript()"
+          class="flutter-tap px-4 py-2 rounded-xl bg-emeraldDark disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed hover:bg-emerald-950 text-white text-xs font-extrabold cursor-pointer transition-colors"
+        >
+          Jadikan Nilai Asli
+        </button>
+      </div>
+    </section>
+  `;
+}
+
+function syncSimPromoteButtonState() {
+  const checkbox = document.getElementById("simSiakadConfirmedCheckbox");
+  const btn = document.getElementById("simPromoteToRealBtn");
+  const simList = ensureSimCoursesState();
+  if (!btn) return;
+  btn.disabled = !(checkbox && checkbox.checked && simList.length > 0);
+}
+
+function renderSimSem7() {
+  ensureSimCoursesState();
+  const customSlot = document.getElementById("simSem7Container");
+  if (customSlot) {
+    customSlot.innerHTML = renderSimSem7PanelHtml();
+  } else if (appState.activePage === "target") {
+    const viewContainer = document.getElementById("viewContainer");
+    if (viewContainer) {
+      let autoSlot = document.getElementById("simSem7AutoSlot");
+      if (!autoSlot) {
+        autoSlot = document.createElement("div");
+        autoSlot.id = "simSem7AutoSlot";
+        autoSlot.className = "mt-5";
+        viewContainer.appendChild(autoSlot);
+      }
+      autoSlot.innerHTML = renderSimSem7PanelHtml();
+    }
+  }
+  syncSimPromoteButtonState();
+  refreshLucideIcons();
+}
+
 // === FITUR #1: EXPORT & IMPORT BACKUP DATA (JSON) ===
 function buildWorkspaceBackupPayload() {
   return {
@@ -297,6 +725,7 @@ function buildWorkspaceBackupPayload() {
     exported_at: new Date().toISOString(),
     gradeMode: getGradeDonutMode(),
     retakeConfirmations: appState.retakeConfirmations || {},
+    simCourses: ensureSimCoursesState(),
     student: {
       ...(appState.student || {}),
       student_name: String(appState.student?.student_name || "").trim(),
@@ -412,6 +841,18 @@ async function handleImportWorkspaceFile(event) {
         ? parsed.reflections
         : {};
 
+    if (Array.isArray(parsed.simCourses)) {
+      appState.simCourses = parsed.simCourses
+        .map((c, idx) => ({
+          id: Number(c?.id || Date.now() + idx),
+          name: String(c?.name || "").trim(),
+          sks: Math.max(1, Number(c?.sks || 3)),
+          predictedGrade: normalizeClientGrade(c?.predictedGrade || "B+"),
+        }))
+        .filter((c) => c.name.length > 0);
+      saveSimCoursesToStorage(appState.simCourses);
+    }
+
     if (
       parsed.retakeConfirmations &&
       typeof parsed.retakeConfirmations === "object"
@@ -429,7 +870,6 @@ async function handleImportWorkspaceFile(event) {
       setGradeDonutMode(parsed.gradeMode);
     }
 
-    // Sinkronkan ke server bila endpoint tersedia; tetap sukses secara lokal bila offline/lokal-only
     try {
       const serverData = await callApi("import_backup", {
         student: importedStudent,
@@ -489,6 +929,7 @@ function applyWorkspacePayload(data) {
     data.reflections && typeof data.reflections === "object"
       ? data.reflections
       : {};
+  ensureSimCoursesState();
 
   appState.activeSemester = getLatestTranscriptSemester(
     appState.courses,
@@ -1267,6 +1708,7 @@ function renderHomeView() {
     `;
   }
   recalculateHomeSem7Simulation();
+  renderSimSem7();
   refreshLucideIcons();
 }
 
@@ -1437,6 +1879,7 @@ function recalculateTargetSimulator() {
     if (recText)
       recText.textContent = "Belum ada data, coba simulasi dari sini";
     if (guideContainer) guideContainer.innerHTML = "";
+    renderSimSem7();
     return;
   }
   const newTotalSks = cum.sks + nextSks;
@@ -1492,6 +1935,7 @@ function recalculateTargetSimulator() {
       refreshLucideIcons();
     }
   }
+  renderSimSem7();
 }
 function renderTranscriptView() {
   const semFilter = document.getElementById("transcriptSemesterFilter");
@@ -1799,6 +2243,14 @@ function bindGlobalActions() {
   window.selectActiveSemester = selectActiveSemester;
   window.toggleHideGpa = toggleHideGpa;
   window.setGradeDonutMode = setGradeDonutMode;
+  window.addSimCourse = addSimCourse;
+  window.removeSimCourse = removeSimCourse;
+  window.clearSimCourses = clearSimCourses;
+  window.getSimSem7Projection = getSimSem7Projection;
+  window.handleSimSem7FormSubmit = handleSimSem7FormSubmit;
+  window.syncSimPromoteButtonState = syncSimPromoteButtonState;
+  window.promoteSimCoursesToTranscript = promoteSimCoursesToTranscript;
+  window.renderSimSem7 = renderSimSem7;
   window.exportWorkspaceBackup = exportWorkspaceBackup;
   window.triggerImportWorkspaceBackup = triggerImportWorkspaceBackup;
   window.handleImportWorkspaceFile = handleImportWorkspaceFile;
@@ -1852,6 +2304,7 @@ function bindGlobalActions() {
 }
 async function initStudiKhsApp() {
   bindGlobalActions();
+  ensureSimCoursesState();
   const code = getSavedAccessCode();
   if (!code) {
     window.location.replace("login.html");
