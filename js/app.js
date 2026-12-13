@@ -645,20 +645,20 @@ function renderGradeDonutChart(
   totalCourses = 0,
   meta = { mode: "effective", fixedECount: 0, activeECount: 0 },
 ) {
-  const radius = 42;
+  const radius = 40;
   const circumference = 2 * Math.PI * radius;
   const isEffectiveMode = meta.mode !== "raw";
   const fixedECount = Number(meta.fixedECount || 0);
   const activeECount = Number(counts["E"] || 0);
 
   const toggleHtml = `
-    <div class="flex items-center justify-between gap-2 pb-1">
-      <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Mode Perhitungan</span>
-      <div class="inline-flex rounded-xl bg-sageCanvas p-0.5 border border-emerald-950/10">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Mode Sebaran</span>
+      <div class="inline-flex rounded-xl bg-sageCanvas p-0.5 border border-emerald-950/10 shrink-0">
         <button
           type="button"
           onclick="setGradeDonutMode('effective')"
-          class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer ${
+          class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
             isEffectiveMode
               ? "bg-emeraldDark text-white shadow-xs"
               : "text-slate-600 hover:text-emeraldDark"
@@ -667,7 +667,7 @@ function renderGradeDonutChart(
         <button
           type="button"
           onclick="setGradeDonutMode('raw')"
-          class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer ${
+          class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
             !isEffectiveMode
               ? "bg-emeraldDark text-white shadow-xs"
               : "text-slate-600 hover:text-emeraldDark"
@@ -680,32 +680,32 @@ function renderGradeDonutChart(
   if (!hasCourseData() || totalCourses <= 0) {
     const emptyRows = GRADE_ORDER.map(
       (g) => `
-      <div class="flex items-center justify-between gap-2 text-xs py-0.5">
-        <span class="inline-flex items-center gap-2 font-bold text-slate-500">
-          <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${GRADE_COLORS[g] || "#134E2E"}"></span>
+      <div class="flex items-center justify-between gap-3 text-xs py-1 px-2 rounded-lg bg-sageCanvas/50">
+        <span class="inline-flex items-center gap-2 font-extrabold text-slate-600 whitespace-nowrap">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${GRADE_COLORS[g] || "#134E2E"}"></span>
           <span>${g}</span>
         </span>
-        <span class="font-extrabold text-slate-400 tabular-nums">-</span>
+        <span class="font-bold text-slate-400 tabular-nums whitespace-nowrap">-</span>
       </div>
     `,
     ).join("");
 
     return `
-      <div class="space-y-2.5">
+      <div class="space-y-3">
         ${toggleHtml}
         <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
-          <div class="sm:col-span-5 flex flex-col items-center justify-center py-2">
-            <div class="relative w-32 h-32 flex items-center justify-center">
-              <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
-                <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
+          <div class="sm:col-span-5 flex items-center justify-center py-1">
+            <div class="relative w-28 h-28 flex items-center justify-center">
+              <svg viewBox="0 0 108 108" class="w-28 h-28 -rotate-90">
+                <circle cx="54" cy="54" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="13" />
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span class="text-base font-extrabold text-slate-400 tabular-nums">0 MK</span>
-                <span class="text-[9px] font-bold text-slate-400">Belum ada data</span>
+                <span class="text-sm font-extrabold text-slate-400 tabular-nums">0 MK</span>
+                <span class="text-[9px] font-bold text-slate-400">Kosong</span>
               </div>
             </div>
           </div>
-          <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
+          <div class="sm:col-span-7 grid grid-cols-2 gap-2">
             ${emptyRows}
           </div>
         </div>
@@ -725,12 +725,12 @@ function renderGradeDonutChart(
 
     return `
       <circle
-        cx="56"
-        cy="56"
+        cx="54"
+        cy="54"
         r="${radius}"
         fill="none"
         stroke="${color}"
-        stroke-width="14"
+        stroke-width="13"
         stroke-dasharray="${dashLen.toFixed(2)} ${circumference.toFixed(2)}"
         stroke-dashoffset="${dashOffset.toFixed(2)}"
         class="transition-all duration-300"
@@ -745,13 +745,13 @@ function renderGradeDonutChart(
     const pct = totalCourses > 0 ? Math.round((cnt / totalCourses) * 100) : 0;
     const color = GRADE_COLORS[g] || "#134E2E";
     return `
-      <div class="flex items-center justify-between gap-2 text-xs py-0.5">
-        <span class="inline-flex items-center gap-2 font-bold text-slate-700 min-w-0">
+      <div class="flex items-center justify-between gap-2 text-[11px] py-1 px-2 rounded-lg bg-sageCanvas/50">
+        <span class="inline-flex items-center gap-2 font-extrabold text-slate-800 whitespace-nowrap">
           <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color}"></span>
-          <span class="font-extrabold tabular-nums">${g}</span>
+          <span class="tabular-nums">${g}</span>
         </span>
-        <span class="font-extrabold text-slate-900 tabular-nums shrink-0">
-          ${cnt} MK <span class="text-[10px] font-bold text-slate-500">(${pct}%)</span>
+        <span class="font-bold text-slate-700 tabular-nums whitespace-nowrap">
+          ${cnt} MK <span class="text-[10px] text-slate-500">(${pct}%)</span>
         </span>
       </div>
     `;
@@ -762,31 +762,31 @@ function renderGradeDonutChart(
 
   const noteHtml = isEffectiveMode
     ? fixedECount > 0
-      ? `✅ <b>${fixedECount} MK E udah kamu perbaiki</b> jadi nilai baru. Jadi E aktif kamu tinggal <b>${activeECount} MK</b>, bukan ${fixedECount + activeECount} MK. Tenang, usahamu gak sia-sia.`
-      : `Mode <b>Nilai Efektif</b> menghitung <b>${totalCourses} MK</b> unik (MK yang sudah diulang tidak dihitung ganda; E aktif: <b>${activeECount} MK</b>).`
-    : `Mode <b>Nilai Mentah</b> menghitung seluruh <b>${totalCourses} baris</b> nilai yang tercatat di transkrip (termasuk ${activeECount} baris bernilai E).`;
+      ? `✅ <b>${fixedECount} MK E sudah diperbaiki</b> ke nilai pengganti — E aktif tersisa <b>${activeECount} MK</b>.`
+      : `Mode <b>Nilai Efektif</b> menampilkan <b>${totalCourses} MK</b> (E aktif: <b>${activeECount} MK</b>).`
+    : `Mode <b>Nilai Mentah</b> menampilkan seluruh <b>${totalCourses} baris</b> transkrip (${activeECount} baris E).`;
 
   return `
-    <div class="space-y-2.5">
+    <div class="space-y-3">
       ${toggleHtml}
       <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
-        <div class="sm:col-span-5 flex flex-col items-center justify-center py-1">
-          <div class="relative w-32 h-32 flex items-center justify-center">
-            <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
-              <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
+        <div class="sm:col-span-5 flex items-center justify-center py-1">
+          <div class="relative w-28 h-28 flex items-center justify-center">
+            <svg viewBox="0 0 108 108" class="w-28 h-28 -rotate-90">
+              <circle cx="54" cy="54" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="13" />
               ${segmentsHtml}
             </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-              <span class="text-base font-extrabold text-slate-900 tabular-nums leading-none">${centerLabel}</span>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-1">
+              <span class="text-sm font-extrabold text-slate-900 tabular-nums leading-none">${centerLabel}</span>
               <span class="text-[9px] font-extrabold text-emeraldDark mt-1 leading-tight">${centerSub}</span>
             </div>
           </div>
         </div>
-        <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
+        <div class="sm:col-span-7 grid grid-cols-2 gap-2">
           ${legendRows}
         </div>
       </div>
-      <div class="p-3 rounded-2xl bg-sageSoft/70 border border-emerald-900/10 text-xs text-slate-700 leading-relaxed">
+      <div class="px-3 py-2 rounded-xl bg-sageSoft/70 border border-emerald-900/10 text-[11px] text-slate-700 leading-snug">
         ${noteHtml}
       </div>
     </div>
@@ -834,19 +834,19 @@ function renderIpkGrowthChart(sems = [], ov = null) {
 
   if (!ov?.hasData || points.length === 0) {
     return `
-      <div class="rounded-2xl bg-sageCanvas/75 border border-emerald-950/10 p-5 text-center space-y-1">
-        <p class="text-xs font-extrabold text-slate-700">Grafik Pertumbuhan IPK Belum Tersedia</p>
-        <p class="text-[11px] text-slate-500">Masukkan atau unggah nilai KHS untuk melihat alur kenaikan IPK per semester.</p>
+      <div class="rounded-2xl bg-sageCanvas/75 border border-emerald-950/10 p-4 text-center space-y-1">
+        <p class="text-xs font-extrabold text-slate-700">Pertumbuhan IPK Kumulatif Belum Tersedia</p>
+        <p class="text-[11px] text-slate-500">Tambahkan data KHS untuk melihat tren IPK per semester.</p>
       </div>
     `;
   }
 
   const width = 420;
-  const height = 156;
-  const padLeft = 34;
-  const padRight = 16;
-  const padTop = 18;
-  const padBottom = 26;
+  const height = 142;
+  const padLeft = 32;
+  const padRight = 14;
+  const padTop = 16;
+  const padBottom = 22;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
@@ -909,55 +909,55 @@ function renderIpkGrowthChart(sems = [], ov = null) {
       const dotFill = isActive ? "#134E2E" : isLowest ? "#D97706" : "#2E7D52";
       return `
         <g class="cursor-pointer" onclick="selectActiveSemester(${p.sem})">
-          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isActive ? 6 : 4}" fill="${dotFill}" stroke="#FFFFFF" stroke-width="2" />
-          <text x="${p.x.toFixed(1)}" y="${Math.max(11, p.y - 8).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#1E293B"}">${labelStr}</text>
-          <text x="${p.x.toFixed(1)}" y="${height - 7}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#64748B"}">S${p.sem}</text>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isActive ? 5.5 : 4}" fill="${dotFill}" stroke="#FFFFFF" stroke-width="2" />
+          <text x="${p.x.toFixed(1)}" y="${Math.max(10, p.y - 7).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#1E293B"}">${labelStr}</text>
+          <text x="${p.x.toFixed(1)}" y="${height - 5}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#64748B"}">S${p.sem}</text>
         </g>
       `;
     })
     .join("");
 
   const comebackNoteHtml = appState.hideGpa
-    ? "Grafik menampilkan lintasan IPK kumulatif per semester beserta titik pemulihan dari posisi terendah."
+    ? "Lintasan IPK kumulatif per semester beserta titik pemulihan dari posisi terendah."
     : recoveryDiff > 0
-      ? `Kamu sempat turun ke titik terendah di <b>S${lowestPt.sem} (${lowestPt.ipk.toFixed(2)})</b>, lalu bangkit ke <b>${lastPt.ipk.toFixed(2)}</b> di <b>S${lastPt.sem}</b>. Ini bukan turun, ini <b>comeback</b>.`
-      : `IPK kumulatif saat ini berada di <b>${lastPt.ipk.toFixed(2)}</b> pada <b>S${lastPt.sem}</b> (titik terendah tercatat di <b>S${lowestPt.sem}: ${lowestPt.ipk.toFixed(2)}</b>).`;
+      ? `Sempat menyentuh titik terendah di <b>S${lowestPt.sem} (${lowestPt.ipk.toFixed(2)})</b>, lalu bangkit ke <b>${lastPt.ipk.toFixed(2)}</b> di <b>S${lastPt.sem}</b> — ini <b>comeback</b>.`
+      : `IPK kumulatif saat ini <b>${lastPt.ipk.toFixed(2)}</b> pada <b>S${lastPt.sem}</b> (titik terendah <b>S${lowestPt.sem}: ${lowestPt.ipk.toFixed(2)}</b>).`;
 
   return `
-    <div class="space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-extrabold text-slate-800">Pertumbuhan IPK Kumulatif</span>
-        <span class="px-2 py-0.5 rounded-md bg-sageSoft text-[10px] font-extrabold text-emeraldDark tabular-nums">
+    <div class="space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-slate-900">Pertumbuhan IPK Kumulatif</span>
+        <span class="px-2 py-0.5 rounded-md bg-sageSoft text-[10px] font-extrabold text-emeraldDark tabular-nums whitespace-nowrap">
           IPK S${lastPt.sem}: ${appState.hideGpa ? "•••" : lastPt.ipk.toFixed(2)}
         </span>
       </div>
 
-      <div class="flex flex-wrap gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
         <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sageSoft text-emeraldDark tabular-nums">
-          Bangkit ${appState.hideGpa ? "•••" : `${recoverySign}${recoveryDiff.toFixed(2)}`} dari titik terendah S${lowestPt.sem} (${appState.hideGpa ? "•••" : lowestPt.ipk.toFixed(2)})
+          Bangkit ${appState.hideGpa ? "•••" : `${recoverySign}${recoveryDiff.toFixed(2)}`} dari S${lowestPt.sem} (${appState.hideGpa ? "•••" : lowestPt.ipk.toFixed(2)})
         </span>
         <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 tabular-nums">
-          Total S${firstPt.sem}→S${lastPt.sem}: ${appState.hideGpa ? "•••" : `${overallSign}${overallDiff.toFixed(2)}`}
+          S${firstPt.sem}→S${lastPt.sem}: ${appState.hideGpa ? "•••" : `${overallSign}${overallDiff.toFixed(2)}`}
         </span>
       </div>
 
-      <div class="rounded-2xl bg-sageCanvas/60 border border-emerald-950/10 p-2">
-        <svg viewBox="0 0 ${width} ${height}" class="w-full h-40 overflow-visible">
+      <div class="rounded-2xl bg-sageCanvas/60 border border-emerald-950/10 px-2 py-1.5">
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-36 block overflow-visible">
           <defs>
             <linearGradient id="ipkGrowthAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#134E2E" stop-opacity="0.24" />
+              <stop offset="0%" stop-color="#134E2E" stop-opacity="0.22" />
               <stop offset="100%" stop-color="#134E2E" stop-opacity="0.01" />
             </linearGradient>
           </defs>
           ${yTicks}
           <line x1="${padLeft}" y1="${targetY.toFixed(1)}" x2="${width - padRight}" y2="${targetY.toFixed(1)}" stroke="#134E2E" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.55" />
           ${areaPath ? `<path d="${areaPath}" fill="url(#ipkGrowthAreaGrad)" />` : ""}
-          ${linePath ? `<path d="${linePath}" fill="none" stroke="#134E2E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ""}
+          ${linePath ? `<path d="${linePath}" fill="none" stroke="#134E2E" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />` : ""}
           ${dotsAndLabels}
         </svg>
       </div>
 
-      <p class="text-[11px] text-slate-600 leading-relaxed">
+      <p class="text-[11px] text-slate-600 leading-snug">
         ${comebackNoteHtml}
       </p>
     </div>
@@ -1073,7 +1073,7 @@ function renderHomeView() {
     });
 
     distList.innerHTML = `
-      <div class="space-y-4">
+      <div class="space-y-3.5">
         ${renderGradeDonutChart(counts, totalCourses, {
           mode,
           fixedECount,
