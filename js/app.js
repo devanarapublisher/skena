@@ -289,6 +289,187 @@ function getAcademicOverview() {
   };
 }
 
+// === FITUR #1: EXPORT & IMPORT BACKUP DATA (JSON) ===
+function buildWorkspaceBackupPayload() {
+  return {
+    app: "StudiKHS",
+    version: 1,
+    exported_at: new Date().toISOString(),
+    gradeMode: getGradeDonutMode(),
+    retakeConfirmations: appState.retakeConfirmations || {},
+    student: {
+      ...(appState.student || {}),
+      student_name: String(appState.student?.student_name || "").trim(),
+      target_sks: Math.max(1, Number(appState.student?.target_sks || 144)),
+    },
+    courses: Array.isArray(appState.courses) ? appState.courses : [],
+    reflections:
+      appState.reflections && typeof appState.reflections === "object"
+        ? appState.reflections
+        : {},
+  };
+}
+
+function exportWorkspaceBackup() {
+  try {
+    const payload = buildWorkspaceBackupPayload();
+    const safeName =
+      String(payload.student?.student_name || "mahasiswa")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "") || "mahasiswa";
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const filename = `studikhs-backup-${safeName}-${dateStamp}.json`;
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    showToast(
+      `Backup tersimpan (${payload.courses.length} MK): ${filename}`,
+      "success",
+    );
+  } catch (err) {
+    showToast(
+      `Gagal export backup: ${err?.message || "Terjadi kesalahan"}`,
+      "error",
+    );
+  }
+}
+
+function ensureBackupFileInput() {
+  let input = document.getElementById("studikhsBackupFileInput");
+  if (!input) {
+    input = document.createElement("input");
+    input.type = "file";
+    input.id = "studikhsBackupFileInput";
+    input.accept = ".json,application/json";
+    input.className = "hidden";
+    input.addEventListener("change", handleImportWorkspaceFile);
+    document.body.appendChild(input);
+  }
+  return input;
+}
+
+function triggerImportWorkspaceBackup() {
+  const input = ensureBackupFileInput();
+  input.value = "";
+  input.click();
+}
+
+function normalizeImportedCourses(rawCourses) {
+  if (!Array.isArray(rawCourses)) return [];
+  return rawCourses
+    .map((c, idx) => ({
+      id: Number(c?.id || idx + 1),
+      semester: Math.max(1, Number(c?.semester || 1)),
+      code: String(c?.code || "").trim(),
+      name: String(c?.name || "").trim(),
+      sks: Math.max(0, Number(c?.sks || 0)),
+      grade: normalizeClientGrade(c?.grade || "B"),
+    }))
+    .filter((c) => c.name.length > 0);
+}
+
+async function handleImportWorkspaceFile(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+
+  try {
+    const rawText = await file.text();
+    const parsed = JSON.parse(rawText);
+
+    const hasCoursesArray = Array.isArray(parsed?.courses);
+    const hasStudentObj = parsed?.student && typeof parsed.student === "object";
+    if (!hasCoursesArray && !hasStudentObj) {
+      throw new Error("Format file backup tidak dikenali.");
+    }
+
+    const importedCourses = normalizeImportedCourses(parsed.courses || []);
+    const importedStudent = {
+      ...(appState.student || {}),
+      ...(parsed.student || {}),
+      student_name: String(
+        parsed.student?.student_name ?? appState.student?.student_name ?? "",
+      ).trim(),
+      target_sks: Math.max(
+        1,
+        Number(
+          parsed.student?.target_sks ?? appState.student?.target_sks ?? 144,
+        ),
+      ),
+    };
+    const importedReflections =
+      parsed.reflections && typeof parsed.reflections === "object"
+        ? parsed.reflections
+        : {};
+
+    if (
+      parsed.retakeConfirmations &&
+      typeof parsed.retakeConfirmations === "object"
+    ) {
+      appState.retakeConfirmations = parsed.retakeConfirmations;
+      try {
+        localStorage.setItem(
+          "retakeConfirmations",
+          JSON.stringify(appState.retakeConfirmations),
+        );
+      } catch (e) {}
+    }
+
+    if (parsed.gradeMode === "raw" || parsed.gradeMode === "effective") {
+      setGradeDonutMode(parsed.gradeMode);
+    }
+
+    // Sinkronkan ke server bila endpoint tersedia; tetap sukses secara lokal bila offline/lokal-only
+    try {
+      const serverData = await callApi("import_backup", {
+        student: importedStudent,
+        courses: importedCourses,
+        reflections: importedReflections,
+        retakeConfirmations: appState.retakeConfirmations || {},
+      });
+      if (serverData && serverData.student) {
+        applyWorkspacePayload(serverData);
+      } else {
+        applyWorkspacePayload({
+          student: importedStudent,
+          courses: importedCourses,
+          reflections: importedReflections,
+        });
+      }
+    } catch (_apiErr) {
+      applyWorkspacePayload({
+        student: importedStudent,
+        courses: importedCourses,
+        reflections: importedReflections,
+      });
+    }
+
+    updateChromeUi();
+    await renderCurrentView();
+    showToast(
+      `Data berhasil di-restore (${importedCourses.length} MK).`,
+      "success",
+    );
+  } catch (err) {
+    showToast(
+      `Gagal import backup: ${err?.message || "File JSON tidak valid"}`,
+      "error",
+    );
+  } finally {
+    if (event?.target) event.target.value = "";
+  }
+}
+
 function logoutAccount() {
   setSavedAccessCode("");
   localStorage.removeItem(STORAGE_KEYS.ACTIVE_PAGE);
@@ -1618,6 +1799,9 @@ function bindGlobalActions() {
   window.selectActiveSemester = selectActiveSemester;
   window.toggleHideGpa = toggleHideGpa;
   window.setGradeDonutMode = setGradeDonutMode;
+  window.exportWorkspaceBackup = exportWorkspaceBackup;
+  window.triggerImportWorkspaceBackup = triggerImportWorkspaceBackup;
+  window.handleImportWorkspaceFile = handleImportWorkspaceFile;
   window.openKhsModal = openKhsModal;
   window.openEditCourseModal = openEditCourseModal;
   window.closeKhsModal = closeKhsModal;
@@ -1649,6 +1833,20 @@ function bindGlobalActions() {
     if (logoutTrigger) {
       event.preventDefault();
       logoutAccount();
+    }
+    const exportTrigger = event.target.closest(
+      '#exportBackupBtn, [data-action="export-backup"]',
+    );
+    if (exportTrigger && !exportTrigger.getAttribute("onclick")) {
+      event.preventDefault();
+      exportWorkspaceBackup();
+    }
+    const importTrigger = event.target.closest(
+      '#importBackupBtn, [data-action="import-backup"]',
+    );
+    if (importTrigger && !importTrigger.getAttribute("onclick")) {
+      event.preventDefault();
+      triggerImportWorkspaceBackup();
     }
   });
 }

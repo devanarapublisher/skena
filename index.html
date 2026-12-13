@@ -196,46 +196,72 @@
         </div>
       </div>
 
-      <!-- Footer Akun Sidebar -->
-      <div
-        class="pt-4 border-t border-rule flex items-center justify-between gap-2"
-      >
-        <div class="min-w-0">
-          <p id="sideStudentName" class="text-xs font-bold text-ink truncate">
-            Isi nama di profil
-          </p>
+      <!-- Backup & Footer Akun Sidebar -->
+      <div class="space-y-3 pt-4 border-t border-rule">
+        <div class="space-y-1.5">
           <p
-            id="sideStudentMeta"
-            class="text-[10px] text-emeraldDark font-semibold truncate"
+            class="text-[10px] font-bold uppercase tracking-wider text-muted px-0.5"
           >
-            Tersimpan di Perangkat
+            Backup Data
           </p>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onclick="exportWorkspaceBackup()"
+              class="flutter-tap py-2 px-2.5 rounded-xl bg-sageCanvas hover:bg-sageSoft text-emeraldDark border border-rule text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Export JSON</span>
+            </button>
+            <button
+              type="button"
+              onclick="triggerImportWorkspaceBackup()"
+              class="flutter-tap py-2 px-2.5 rounded-xl bg-paper hover:bg-sageCanvas text-inkSoft border border-rule text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <i data-lucide="upload" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>Import JSON</span>
+            </button>
+          </div>
         </div>
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            onclick="openProfileModal()"
-            title="Profil &amp; Akun"
-            class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-emeraldDark cursor-pointer"
-          >
-            <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
-          </button>
-          <button
-            type="button"
-            onclick="resetDemoData()"
-            title="Hapus Semua Nilai"
-            class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-dangerTint text-inkSoft hover:text-danger cursor-pointer"
-          >
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-          </button>
-          <button
-            type="button"
-            onclick="logoutAccount()"
-            title="Keluar Akun"
-            class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-warningTint text-inkSoft hover:text-warning cursor-pointer"
-          >
-            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-          </button>
+
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p id="sideStudentName" class="text-xs font-bold text-ink truncate">
+              Isi nama di profil
+            </p>
+            <p
+              id="sideStudentMeta"
+              class="text-[10px] text-emeraldDark font-semibold truncate"
+            >
+              Tersimpan di Perangkat
+            </p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              onclick="openProfileModal()"
+              title="Profil &amp; Akun"
+              class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-emeraldDark cursor-pointer"
+            >
+              <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
+            </button>
+            <button
+              type="button"
+              onclick="resetDemoData()"
+              title="Hapus Semua Nilai"
+              class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-dangerTint text-inkSoft hover:text-danger cursor-pointer"
+            >
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+            <button
+              type="button"
+              onclick="logoutAccount()"
+              title="Keluar Akun"
+              class="flutter-tap p-2 rounded-xl bg-sageCanvas hover:bg-warningTint text-inkSoft hover:text-warning cursor-pointer"
+            >
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
         </div>
       </div>
     </aside>
