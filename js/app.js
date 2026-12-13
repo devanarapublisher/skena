@@ -357,7 +357,6 @@ function ensureSimCoursesState() {
   }
   return appState.simCourses;
 }
-
 // Sinkronkan slider Simulator Target saat daftar MK simulasi berubah
 function syncTargetSimulatorFromSimCourses() {
   const nextSksInput = document.getElementById("nextSemSksInput");
@@ -404,6 +403,8 @@ function addSimCourse(name, sks, predictedGrade = "B+", semester = null) {
     sks: cleanSks,
     predictedGrade: cleanGrade,
   });
+
+  appState.simCourses = list;
   saveSimCoursesToStorage(list);
   renderSimSem7();
   syncTargetSimulatorFromSimCourses();
@@ -458,7 +459,6 @@ function updateSimCourse(simId, patch = {}) {
   syncTargetSimulatorFromSimCourses();
   showToast("Item simulasi diperbarui.", "success");
 }
-
 function saveInlineSimCourseEdit(simId) {
   const idNum = Number(simId);
   const semVal = document.getElementById(`editSimSem_${idNum}`)?.value;

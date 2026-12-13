@@ -1,192 +1,265 @@
 <section id="page-target" class="space-y-4">
-  <!-- Baris Atas: Kontrol Target (Kiri) + Ringkasan & Arahan (Kanan) -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+  <!-- Baris Atas Sejajar: Simulator Target IPK (Kiri) + Ringkasan Perhitungan (Kanan) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
     <!-- Panel Kontrol Input -->
     <div
-      class="lg:col-span-5 bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-4"
+      class="lg:col-span-5 h-full bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 flex flex-col justify-between gap-4"
     >
-      <div class="space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <span
-            class="text-[11px] font-extrabold uppercase tracking-wide text-emeraldDark"
-          >
-            Simulator Target IPK
-          </span>
-          <span
-            id="simLinkedBadge"
-            class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 text-[10px] font-extrabold"
-          >
-            Ikut Simulasi MK
-          </span>
-        </div>
-        <h2 class="text-base font-extrabold text-slate-900">
-          Rencanakan Target Semester Depan
-        </h2>
-        <p class="text-xs text-slate-500">
-          Atur target IPK, beban SKS berikutnya, dan asumsi IPS untuk melihat
-          langkah paling realistis.
-        </p>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-xs font-bold">
-          <label for="targetCpaInput" class="text-slate-700"
-            >Target IPK Kumulatif</label
-          >
-          <span
-            id="targetCpaDisplay"
-            class="font-extrabold text-emeraldDark tabular-nums"
-            >3.50</span
-          >
-        </div>
-        <input
-          id="targetCpaInput"
-          type="range"
-          min="2.00"
-          max="4.00"
-          step="0.01"
-          value="3.50"
-          oninput="recalculateTargetSimulator()"
-          class="w-full accent-emerald-900 cursor-pointer"
-        />
-        <div
-          class="flex justify-between text-[10px] text-slate-400 tabular-nums"
-        >
-          <span>2.00</span>
-          <span>3.00</span>
-          <span>3.50</span>
-          <span>4.00</span>
-        </div>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-xs font-bold">
-          <label for="nextSemSksInput" class="text-slate-700"
-            >Beban SKS Semester Depan</label
-          >
-          <span
-            id="nextSemSksDisplay"
-            class="font-extrabold text-slate-900 tabular-nums"
-            >20 SKS</span
-          >
-        </div>
-        <input
-          id="nextSemSksInput"
-          type="range"
-          min="1"
-          max="24"
-          step="1"
-          value="20"
-          oninput="recalculateTargetSimulator()"
-          class="w-full accent-emerald-900 cursor-pointer"
-        />
-        <div
-          class="flex justify-between text-[10px] text-slate-400 tabular-nums"
-        >
-          <span>1 SKS</span>
-          <span>12 SKS</span>
-          <span>18 SKS</span>
-          <span>24 SKS</span>
-        </div>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-xs font-bold">
-          <label for="projectedIpsInput" class="text-slate-700"
-            >Asumsi IPS Semester Depan</label
-          >
-          <span
-            id="projectedIpsDisplay"
-            class="font-extrabold text-slate-900 tabular-nums"
-            >3.60</span
-          >
-        </div>
-        <input
-          id="projectedIpsInput"
-          type="range"
-          min="0.00"
-          max="4.00"
-          step="0.05"
-          value="3.60"
-          oninput="recalculateTargetSimulator()"
-          class="w-full accent-emerald-900 cursor-pointer"
-        />
-        <div
-          class="flex justify-between text-[10px] text-slate-400 tabular-nums"
-        >
-          <span>0.00</span>
-          <span>2.00</span>
-          <span>3.50</span>
-          <span>4.00</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Panel Hasil Perhitungan -->
-    <div
-      class="lg:col-span-7 bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-4"
-    >
-      <div class="flex items-center justify-between gap-2">
-        <h3 class="text-sm font-extrabold text-slate-900">
-          Ringkasan Perhitungan
-        </h3>
-        <span
-          id="targetStatusBadge"
-          class="px-2.5 py-1 rounded-full bg-sageSoft text-emeraldDark text-[11px] font-extrabold"
-        >
-          Rencana Aksi
-        </span>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div
-          class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1"
-        >
-          <p class="text-[11px] font-bold text-slate-500">IPS Dibutuhkan</p>
-          <p
-            id="requiredIpsValue"
-            class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums"
-          >
-            -
+      <div class="space-y-4">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span
+              class="text-[11px] font-extrabold uppercase tracking-wide text-emeraldDark"
+            >
+              Simulator Target IPK
+            </span>
+            <span
+              id="simLinkedBadge"
+              class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 text-[10px] font-extrabold"
+            >
+              Ikut Simulasi MK
+            </span>
+          </div>
+          <h2 class="text-base font-extrabold text-slate-900">
+            Rencanakan Target Semester Depan
+          </h2>
+          <p class="text-xs text-slate-500">
+            Atur target IPK, beban SKS berikutnya, dan asumsi IPS untuk melihat
+            langkah paling realistis.
           </p>
         </div>
 
-        <div
-          class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1.5"
-        >
-          <p class="text-[11px] font-bold text-slate-500">
-            Proyeksi IPK (Sesuai Asumsi IPS)
-          </p>
-          <p
-            id="projectedCpaValue"
-            class="text-lg sm:text-xl font-extrabold text-emeraldDark tabular-nums"
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <label for="targetCpaInput" class="text-slate-700"
+              >Target IPK Kumulatif</label
+            >
+            <span
+              id="targetCpaDisplay"
+              class="font-extrabold text-emeraldDark tabular-nums"
+              >3.50</span
+            >
+          </div>
+          <input
+            id="targetCpaInput"
+            type="range"
+            min="2.00"
+            max="4.00"
+            step="0.01"
+            value="3.50"
+            oninput="recalculateTargetSimulator()"
+            class="w-full accent-emerald-900 cursor-pointer"
+          />
+          <div
+            class="flex justify-between text-[10px] text-slate-400 tabular-nums"
           >
-            -
-          </p>
-          <p
-            id="projectedCpaHint"
-            class="text-[11px] text-slate-500 leading-relaxed"
-          ></p>
+            <span>2.00</span>
+            <span>3.00</span>
+            <span>3.50</span>
+            <span>4.00</span>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <label for="nextSemSksInput" class="text-slate-700"
+              >Beban SKS Semester Depan</label
+            >
+            <span
+              id="nextSemSksDisplay"
+              class="font-extrabold text-slate-900 tabular-nums"
+              >20 SKS</span
+            >
+          </div>
+          <input
+            id="nextSemSksInput"
+            type="range"
+            min="1"
+            max="24"
+            step="1"
+            value="20"
+            oninput="recalculateTargetSimulator()"
+            class="w-full accent-emerald-900 cursor-pointer"
+          />
+          <div
+            class="flex justify-between text-[10px] text-slate-400 tabular-nums"
+          >
+            <span>1 SKS</span>
+            <span>12 SKS</span>
+            <span>18 SKS</span>
+            <span>24 SKS</span>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <label for="projectedIpsInput" class="text-slate-700"
+              >Asumsi IPS Semester Depan</label
+            >
+            <span
+              id="projectedIpsDisplay"
+              class="font-extrabold text-slate-900 tabular-nums"
+              >3.60</span
+            >
+          </div>
+          <input
+            id="projectedIpsInput"
+            type="range"
+            min="0.00"
+            max="4.00"
+            step="0.05"
+            value="3.60"
+            oninput="recalculateTargetSimulator()"
+            class="w-full accent-emerald-900 cursor-pointer"
+          />
+          <div
+            class="flex justify-between text-[10px] text-slate-400 tabular-nums"
+          >
+            <span>0.00</span>
+            <span>2.00</span>
+            <span>3.50</span>
+            <span>4.00</span>
+          </div>
         </div>
       </div>
 
       <div
-        class="p-3.5 rounded-2xl bg-sageSoft/70 border border-emerald-900/10 space-y-1"
+        class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500"
       >
-        <p
-          class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-800"
+        <span>Sinkron otomatis dengan daftar MK simulasi</span>
+        <span
+          id="targetBaseInfoLabel"
+          class="font-extrabold text-emeraldDark tabular-nums"
+          >-</span
         >
-          Arahan Aksi
-        </p>
-        <p
-          id="targetRecommendationText"
-          class="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed"
+      </div>
+    </div>
+
+    <!-- Panel Hasil Perhitungan + Ringkasan Proyeksi di Bagian Bawah Kartu -->
+    <div
+      class="lg:col-span-7 h-full bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 flex flex-col justify-between gap-4"
+    >
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-slate-900">
+            Ringkasan Perhitungan
+          </h3>
+          <span
+            id="targetStatusBadge"
+            class="px-2.5 py-1 rounded-full bg-sageSoft text-emeraldDark text-[11px] font-extrabold"
+          >
+            Rencana Aksi
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div
+            class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1"
+          >
+            <p class="text-[11px] font-bold text-slate-500">IPS Dibutuhkan</p>
+            <p
+              id="requiredIpsValue"
+              class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums"
+            >
+              -
+            </p>
+          </div>
+
+          <div
+            class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1.5"
+          >
+            <p class="text-[11px] font-bold text-slate-500">
+              Proyeksi IPK (Sesuai Asumsi IPS)
+            </p>
+            <p
+              id="projectedCpaValue"
+              class="text-lg sm:text-xl font-extrabold text-emeraldDark tabular-nums"
+            >
+              -
+            </p>
+            <p
+              id="projectedCpaHint"
+              class="text-[11px] text-slate-500 leading-relaxed"
+            ></p>
+          </div>
+        </div>
+
+        <div
+          class="p-3.5 rounded-2xl bg-sageSoft/70 border border-emerald-900/10 space-y-1"
         >
-          Belum ada data, coba simulasi dari sini
-        </p>
+          <p
+            class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-800"
+          >
+            Arahan Aksi
+          </p>
+          <p
+            id="targetRecommendationText"
+            class="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed"
+          >
+            Belum ada data, coba simulasi dari sini
+          </p>
+        </div>
+
+        <div id="impossibleTargetGuideContainer"></div>
       </div>
 
-      <div id="impossibleTargetGuideContainer"></div>
+      <!-- Ringkasan Proyeksi IPK Lulus, SKS Lulus, & Sisa di Bagian Bawah Kartu -->
+      <div
+        id="targetProjectionSummaryStrip"
+        class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+      >
+        <div class="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-3">
+          <p class="text-[10px] font-bold text-amber-900/80">
+            Proyeksi IPK Lulus
+          </p>
+          <p
+            id="topProjIpkValue"
+            class="text-base font-extrabold text-amber-950 tabular-nums mt-0.5"
+          >
+            -
+          </p>
+          <p
+            id="topProjSimPointsMeta"
+            class="text-[10px] text-slate-500 tabular-nums mt-0.5"
+          >
+            Poin Simulasi: 0.0 (0 SKS)
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-3">
+          <p class="text-[10px] font-bold text-amber-900/80">
+            Proyeksi SKS Lulus
+          </p>
+          <p
+            id="topProjSksValue"
+            class="text-base font-extrabold text-amber-950 tabular-nums mt-0.5"
+          >
+            0 / 144 SKS
+          </p>
+          <p
+            id="topProjBaseSksMeta"
+            class="text-[10px] text-slate-500 tabular-nums mt-0.5"
+          >
+            Transkrip asli: 0 SKS
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-3">
+          <p class="text-[10px] font-bold text-amber-900/80">Proyeksi Sisa</p>
+          <p
+            id="topProjRemValue"
+            class="text-base font-extrabold text-amber-950 tabular-nums mt-0.5"
+          >
+            144 SKS lagi
+          </p>
+          <p
+            id="topProjTargetSksMeta"
+            class="text-[10px] text-slate-500 tabular-nums mt-0.5"
+          >
+            Target lulus: 144 SKS
+          </p>
+        </div>
+      </div>
     </div>
   </div>
 
