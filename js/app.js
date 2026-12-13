@@ -446,11 +446,16 @@ function recalculateHomeSem7Simulation() {
 
 // Mode Donut: "effective" (Nilai Efektif) atau "raw" (Nilai Mentah)
 function getGradeDonutMode() {
-  return appState.gradeDonutMode === "raw" ? "raw" : "effective";
+  if (appState.gradeMode === "raw" || appState.gradeDonutMode === "raw") {
+    return "raw";
+  }
+  return "effective";
 }
 
 function setGradeDonutMode(mode) {
-  appState.gradeDonutMode = mode === "raw" ? "raw" : "effective";
+  const normalized = mode === "raw" ? "raw" : "effective";
+  appState.gradeMode = normalized;
+  appState.gradeDonutMode = normalized;
   if (appState.activePage === "home") renderHomeView();
 }
 
@@ -642,11 +647,9 @@ function renderGradeDonutChart(
 ) {
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
-  const mode = meta.mode === "raw" ? "raw" : "effective";
-  const isEffective = mode === "effective";
+  const isEffectiveMode = meta.mode !== "raw";
   const fixedECount = Number(meta.fixedECount || 0);
   const activeECount = Number(counts["E"] || 0);
-  const passedCount = Math.max(0, totalCourses - activeECount);
 
   const toggleHtml = `
     <div class="flex items-center justify-between gap-2 pb-1">
@@ -656,7 +659,7 @@ function renderGradeDonutChart(
           type="button"
           onclick="setGradeDonutMode('effective')"
           class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer ${
-            isEffective
+            isEffectiveMode
               ? "bg-emeraldDark text-white shadow-xs"
               : "text-slate-600 hover:text-emeraldDark"
           }"
@@ -665,7 +668,7 @@ function renderGradeDonutChart(
           type="button"
           onclick="setGradeDonutMode('raw')"
           class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer ${
-            !isEffective
+            !isEffectiveMode
               ? "bg-emeraldDark text-white shadow-xs"
               : "text-slate-600 hover:text-emeraldDark"
           }"
@@ -732,7 +735,7 @@ function renderGradeDonutChart(
         stroke-dashoffset="${dashOffset.toFixed(2)}"
         class="transition-all duration-300"
       >
-        <title>Huruf ${g} (${isEffective ? "Efektif" : "Mentah"}): ${cnt} MK (${Math.round(ratio * 100)}%)</title>
+        <title>Huruf ${g} (${isEffectiveMode ? "Efektif" : "Mentah"}): ${cnt} MK (${Math.round(ratio * 100)}%)</title>
       </circle>
     `;
   }).join("");
@@ -754,11 +757,14 @@ function renderGradeDonutChart(
     `;
   }).join("");
 
-  const noteHtml = isEffective
+  const centerLabel = `${totalCourses} MK`;
+  const centerSub = isEffectiveMode ? "Nilai Efektif" : "Nilai Mentah";
+
+  const noteHtml = isEffectiveMode
     ? fixedECount > 0
       ? `✅ <b>${fixedECount} MK E udah kamu perbaiki</b> jadi nilai baru. Jadi E aktif kamu tinggal <b>${activeECount} MK</b>, bukan ${fixedECount + activeECount} MK. Tenang, usahamu gak sia-sia.`
-      : `Mode <b>Nilai Efektif</b> menampilkan ${totalCourses} MK sesuai status perbaikan/pengulangan yang terdeteksi (${passedCount} non-E · ${activeECount} E aktif).`
-    : `Mode <b>Nilai Mentah</b> menampilkan seluruh ${totalCourses} baris catatan nilai persis seperti yang tercatat di transkrip (${activeECount} baris bernilai E).`;
+      : `Mode <b>Nilai Efektif</b> menghitung <b>${totalCourses} MK</b> unik (MK yang sudah diulang tidak dihitung ganda; E aktif: <b>${activeECount} MK</b>).`
+    : `Mode <b>Nilai Mentah</b> menghitung seluruh <b>${totalCourses} baris</b> nilai yang tercatat di transkrip (termasuk ${activeECount} baris bernilai E).`;
 
   return `
     <div class="space-y-2.5">
@@ -771,8 +777,8 @@ function renderGradeDonutChart(
               ${segmentsHtml}
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
-              <span class="text-base font-extrabold text-slate-900 tabular-nums leading-none">${totalCourses} MK</span>
-              <span class="text-[9px] font-extrabold text-emeraldDark mt-1 leading-tight">${isEffective ? `${activeECount} E Aktif` : `${activeECount} E Mentah`}</span>
+              <span class="text-base font-extrabold text-slate-900 tabular-nums leading-none">${centerLabel}</span>
+              <span class="text-[9px] font-extrabold text-emeraldDark mt-1 leading-tight">${centerSub}</span>
             </div>
           </div>
         </div>
@@ -1043,40 +1049,28 @@ function renderHomeView() {
 
   const distList = document.getElementById("gradeDistributionList");
   if (distList) {
-    const mode = getGradeDonutMode();
+    const isEffectiveMode = getGradeDonutMode() !== "raw";
+    const mode = isEffectiveMode ? "effective" : "raw";
     const counts = {};
     GRADE_ORDER.forEach((g) => (counts[g] = 0));
     let totalCourses = 0;
     let fixedECount = 0;
     const allCourses = appState.courses || [];
 
-    if (mode === "raw") {
-      allCourses.forEach((c) => {
-        const g = String(c.grade || "").toUpperCase();
-        if (g in counts) {
-          counts[g] += 1;
-          totalCourses += 1;
-        }
-      });
-    } else {
-      allCourses.forEach((c) => {
-        const g = String(c.grade || "").toUpperCase();
-        const replacement = resolveReplacementForCourse(c, allCourses);
-        if (replacement) {
-          const newG = String(replacement.grade || "").toUpperCase();
-          if (g === "E") fixedECount += 1;
-          if (newG in counts) {
-            counts[newG] += 1;
-            totalCourses += 1;
-          }
-          return;
-        }
-        if (g in counts) {
-          counts[g] += 1;
-          totalCourses += 1;
-        }
-      });
-    }
+    allCourses.forEach((c) => {
+      const g = String(c.grade || "").toUpperCase();
+      const replacement = resolveReplacementForCourse(c, allCourses);
+
+      if (isEffectiveMode && replacement) {
+        if (g === "E") fixedECount += 1;
+        return;
+      }
+
+      if (g in counts) {
+        counts[g] += 1;
+        totalCourses += 1;
+      }
+    });
 
     distList.innerHTML = `
       <div class="space-y-4">
