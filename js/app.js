@@ -787,72 +787,74 @@ function renderSimSem7PanelHtml() {
       <form
         id="simSem7Form"
         onsubmit="handleSimSem7FormSubmit(event)"
-        class="grid grid-cols-1 sm:grid-cols-12 gap-2.5"
+        class="space-y-2.5"
       >
-        <div class="sm:col-span-2">
-          <label for="simCourseSemInput" class="block text-[11px] font-bold text-amber-950 mb-1">
-            Semester
-          </label>
-          <input
-            id="simCourseSemInput"
-            type="number"
-            min="1"
-            max="14"
-            value="${defaultSem}"
-            class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-          />
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <div class="sm:col-span-2">
+            <label for="simCourseSemInput" class="block text-[11px] font-bold text-amber-950 mb-1">
+              Semester
+            </label>
+            <input
+              id="simCourseSemInput"
+              type="number"
+              min="1"
+              max="14"
+              value="${defaultSem}"
+              class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            />
+          </div>
+
+          <div class="sm:col-span-6">
+            <label for="simCourseNameInput" class="block text-[11px] font-bold text-amber-950 mb-1">
+              Nama Mata Kuliah
+            </label>
+            <input
+              id="simCourseNameInput"
+              type="text"
+              placeholder="Contoh: Pemrograman Web / Skripsi"
+              class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="simCourseSksInput" class="block text-[11px] font-bold text-amber-950 mb-1">
+              SKS
+            </label>
+            <input
+              id="simCourseSksInput"
+              type="number"
+              min="1"
+              max="24"
+              value="3"
+              class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="simCourseGradeInput" class="block text-[11px] font-bold text-amber-950 mb-1">
+              Prediksi
+            </label>
+            <select
+              id="simCourseGradeInput"
+              class="w-full px-2 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            >
+              ${gradeChoices
+                .map(
+                  (g, idx) =>
+                    `<option value="${g}" ${idx === 2 ? "selected" : ""}>${g} (${getGradePoint(g).toFixed(1)})</option>`,
+                )
+                .join("")}
+            </select>
+          </div>
         </div>
 
-        <div class="sm:col-span-4">
-          <label for="simCourseNameInput" class="block text-[11px] font-bold text-amber-950 mb-1">
-            Nama Mata Kuliah
-          </label>
-          <input
-            id="simCourseNameInput"
-            type="text"
-            placeholder="Contoh: Pemrograman Web"
-            class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-          />
-        </div>
-
-        <div class="sm:col-span-2">
-          <label for="simCourseSksInput" class="block text-[11px] font-bold text-amber-950 mb-1">
-            SKS
-          </label>
-          <input
-            id="simCourseSksInput"
-            type="number"
-            min="1"
-            max="24"
-            value="3"
-            class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-          />
-        </div>
-
-        <div class="sm:col-span-2">
-          <label for="simCourseGradeInput" class="block text-[11px] font-bold text-amber-950 mb-1">
-            Prediksi
-          </label>
-          <select
-            id="simCourseGradeInput"
-            class="w-full px-2 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-          >
-            ${gradeChoices
-              .map(
-                (g, idx) =>
-                  `<option value="${g}" ${idx === 2 ? "selected" : ""}>${g} (${getGradePoint(g).toFixed(1)})</option>`,
-              )
-              .join("")}
-          </select>
-        </div>
-
-        <div class="sm:col-span-2 flex items-end">
+        <div class="flex justify-end">
           <button
             type="submit"
-            class="flutter-tap w-full py-2 px-3 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+            class="flutter-tap py-2 px-4 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Tambah</span>
+            <span>Tambah ke Simulasi</span>
           </button>
         </div>
       </form>
@@ -2119,6 +2121,20 @@ function recalculateTargetSimulator(options = {}) {
     return;
   }
   const newTotalSks = cum.sks + nextSks;
+  const targetSks = Math.max(
+    1,
+    Number(ov.targetSks || appState.student?.target_sks || 144),
+  );
+  const estRemainingAfterNext = Math.max(0, targetSks - newTotalSks);
+  const ratioBadgeEl = document.getElementById("targetSksRatioBadge");
+  const baseSksEl = document.getElementById("targetBaseSksValue");
+  const combinedSksEl = document.getElementById("targetCombinedSksValue");
+  const remSksEl = document.getElementById("targetRemainingSksValue");
+  if (ratioBadgeEl) ratioBadgeEl.textContent = `${cum.sks} / ${targetSks} SKS`;
+  if (baseSksEl) baseSksEl.textContent = `${cum.sks} SKS`;
+  if (combinedSksEl) combinedSksEl.textContent = `${newTotalSks} SKS`;
+  if (remSksEl) remSksEl.textContent = `${estRemainingAfterNext} SKS`;
+
   const reqIps = (targetCpa * newTotalSks - cum.points) / nextSks;
   const projCpa = (cum.points + projIps * nextSks) / newTotalSks;
   const maxPossibleCpaWithPerfectIps =
