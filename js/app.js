@@ -450,6 +450,187 @@ function recalculateHomeSem7Simulation() {
     : projectedIpkLulus.toFixed(2);
 }
 
+// Gaya Tren IPS per Semester: Bar Card + Ringkasan Status ala KIP-K
+function renderSemesterTrendBarCard(sems = [], ov = null) {
+  const targetLine = Math.max(
+    2.0,
+    Math.min(
+      4.0,
+      Number(document.getElementById("targetCpaInput")?.value || 3.0),
+    ),
+  );
+  const targetMarkerPct = Math.max(
+    0,
+    Math.min(100, Math.round((targetLine / 4) * 100)),
+  );
+
+  const currentIpk = ov?.hasData ? Number(ov.ipkLulus || 0) : 0;
+  const hasFail = Number(ov?.sksGagal || 0) > 0;
+  const belowTarget = ov?.hasData && currentIpk < targetLine;
+
+  let kipStatusLabel = "Belum Ada Data";
+  let kipStatusBadgeClass = "bg-slate-100 text-slate-600";
+  let kipStatusNote =
+    "Tambahkan data KHS untuk memantau tren IPS dan status akademik.";
+
+  if (ov?.hasData) {
+    if (hasFail || belowTarget) {
+      kipStatusLabel = "Perlu Perhatian";
+      kipStatusBadgeClass = "bg-amber-100 text-amber-900";
+      kipStatusNote = hasFail
+        ? `Terdapat ${ov.sksGagal} SKS nilai E. Evaluasi KRS dan rencana pengulangan mata kuliah.`
+        : `IPK lulus (${appState.hideGpa ? "•••" : currentIpk.toFixed(2)}) masih di bawah batas target ${targetLine.toFixed(2)}.`;
+    } else {
+      kipStatusLabel = "Memenuhi Ambang Target";
+      kipStatusBadgeClass = "bg-sageSoft text-emeraldDark";
+      kipStatusNote = `Performa akademik memenuhi ambang batas target (${targetLine.toFixed(2)}) dan siap dipertahankan.`;
+    }
+  }
+
+  const cardsHtml = sems
+    .map((s, idx) => {
+      const info = getSemesterSummary(s);
+      const gpaNum = Number(info.gpa || 0);
+      const fillPct = info.hasData
+        ? Math.max(8, Math.min(100, Math.round((gpaNum / 4) * 100)))
+        : 0;
+      const isSelected = Number(s) === Number(appState.activeSemester);
+
+      const prevSem = idx > 0 ? sems[idx - 1] : null;
+      const prevInfo = prevSem ? getSemesterSummary(prevSem) : null;
+      let deltaHtml = `<span class="text-[10px] font-bold text-slate-400 tabular-nums">—</span>`;
+      if (info.hasData && prevInfo?.hasData) {
+        const diff = gpaNum - Number(prevInfo.gpa || 0);
+        const sign = diff > 0 ? "+" : "";
+        const tone =
+          diff > 0
+            ? "text-emeraldDark bg-sageSoft"
+            : diff < 0
+              ? "text-amber-900 bg-amber-100"
+              : "text-slate-600 bg-slate-100";
+        deltaHtml = `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${tone}">${sign}${diff.toFixed(2)}</span>`;
+      }
+
+      let barColorClass = "bg-slate-200";
+      if (info.hasData) {
+        if (isSelected) barColorClass = "bg-emeraldDark";
+        else if (gpaNum >= targetLine) barColorClass = "bg-emeraldLeaf";
+        else barColorClass = "bg-amber-400";
+      }
+
+      let semBadgeText = "Kosong";
+      let semBadgeClass = "bg-slate-100 text-slate-500";
+      if (info.hasData) {
+        if (gpaNum >= targetLine) {
+          semBadgeText = "Aman";
+          semBadgeClass = "bg-sageSoft text-emeraldDark";
+        } else {
+          semBadgeText = "Di Bawah Target";
+          semBadgeClass = "bg-amber-100 text-amber-900";
+        }
+      }
+
+      const gpaText = info.hasData
+        ? appState.hideGpa
+          ? "•••"
+          : formatGpaValue(info.gpa, true)
+        : "-";
+
+      return `
+        <button
+          type="button"
+          onclick="selectActiveSemester(${s})"
+          class="w-full text-left rounded-2xl p-3 border transition-all cursor-pointer ${
+            isSelected
+              ? "bg-sageCanvas border-emeraldDark/40 ring-1 ring-emeraldDark/20"
+              : "bg-paper border-slate-200/80 hover:border-emeraldDark/25 hover:bg-sageCanvas/50"
+          }"
+        >
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold tabular-nums ${
+                isSelected
+                  ? "bg-emeraldDark text-white"
+                  : "bg-sageSoft text-emeraldDark"
+              }">Sem ${s}</span>
+              <span class="text-[11px] font-bold text-slate-500 tabular-nums">
+                ${info.hasData ? `${info.sks} SKS` : "Belum ada MK"}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${deltaHtml}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${semBadgeClass}">${semBadgeText}</span>
+              <span class="text-xs sm:text-sm font-extrabold tabular-nums ${
+                isSelected ? "text-emeraldDark" : "text-slate-900"
+              }">${gpaText}</span>
+            </div>
+          </div>
+
+          <div class="relative h-2.5 w-full rounded-full bg-sageCanvas overflow-hidden border border-emerald-950/5">
+            <div
+              class="h-full rounded-full transition-all duration-300 ${barColorClass}"
+              style="width: ${fillPct}%"
+            ></div>
+            <div
+              class="pointer-events-none absolute inset-y-0 w-0.5 bg-emeraldDark/45"
+              style="left: ${targetMarkerPct}%"
+              title="Batas Target ${targetLine.toFixed(2)}"
+            ></div>
+          </div>
+        </button>
+      `;
+    })
+    .join("");
+
+  return `
+    <div class="space-y-3">
+      <!-- Ringkasan Status Akademik ala KIP-K -->
+      <div class="rounded-2xl bg-sageCanvas/85 border border-emerald-950/10 p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emeraldDark">Status Evaluasi KIP-K &amp; Target</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${kipStatusBadgeClass}">${kipStatusLabel}</span>
+          </div>
+          <span class="text-[11px] font-extrabold text-emeraldDark tabular-nums">Batas Target: ${targetLine.toFixed(2)} / 4.00</span>
+        </div>
+
+        <p class="text-xs text-slate-600 leading-relaxed">${kipStatusNote}</p>
+
+        <div class="grid grid-cols-3 gap-2 pt-1 text-center">
+          <div class="rounded-xl bg-paper border border-emerald-950/10 px-2.5 py-2">
+            <p class="text-[10px] font-bold text-slate-500">SKS Tempuh</p>
+            <p class="text-xs font-extrabold text-slate-900 tabular-nums mt-0.5">${ov?.hasData ? `${ov.sksTempuh} SKS` : "-"}</p>
+          </div>
+          <div class="rounded-xl bg-paper border border-emerald-950/10 px-2.5 py-2">
+            <p class="text-[10px] font-bold text-slate-500">SKS Lulus</p>
+            <p class="text-xs font-extrabold text-emeraldDark tabular-nums mt-0.5">${ov?.hasData ? `${ov.sksLulus} SKS` : "-"}</p>
+          </div>
+          <div class="rounded-xl bg-paper border border-emerald-950/10 px-2.5 py-2">
+            <p class="text-[10px] font-bold text-slate-500">Sisa Target</p>
+            <p class="text-xs font-extrabold text-slate-900 tabular-nums mt-0.5">${ov?.hasData ? `${ov.sisaSks} SKS` : "-"}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daftar Bar Card per Semester -->
+      <div class="space-y-2 max-h-80 overflow-y-auto pr-0.5">
+        ${cardsHtml}
+      </div>
+
+      <!-- Legenda Bawah -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10px] font-bold text-slate-500">
+        <span>Klik kartu semester untuk menyorot IPS aktif</span>
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emeraldLeaf"></span>≥ Target</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>&lt; Target</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-emeraldDark/60"></span>Garis Target</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderHomeView() {
   const ov = getAcademicOverview();
   const cum = getCumulativeSummary();
@@ -526,117 +707,10 @@ function renderHomeView() {
     homeQuoteText.textContent = MOTIVATIONAL_QUOTES[idx];
   }
 
-  // Gaya Tren IPS per Semester: Threshold Capsule Bar + Garis Target + Delta
   const trendChart = document.getElementById("semesterTrendChart");
   if (trendChart) {
     const sems = getAvailableSemesters();
-    const targetLine = Math.max(
-      2.0,
-      Math.min(
-        4.0,
-        Number(document.getElementById("targetCpaInput")?.value || 3.0),
-      ),
-    );
-    const targetLinePct = Math.round((targetLine / 4) * 100);
-
-    const activeIdx = sems.indexOf(appState.activeSemester);
-    const activeInfo = getSemesterSummary(appState.activeSemester);
-    const prevSem = activeIdx > 0 ? sems[activeIdx - 1] : null;
-    const prevInfo = prevSem ? getSemesterSummary(prevSem) : null;
-
-    let deltaBadge = "";
-    if (activeInfo.hasData && prevInfo?.hasData) {
-      const diff = Number(activeInfo.gpa || 0) - Number(prevInfo.gpa || 0);
-      const sign = diff > 0 ? "+" : "";
-      const deltaColor =
-        diff > 0
-          ? "text-emeraldDark bg-sageSoft"
-          : diff < 0
-            ? "text-amber-900 bg-amber-100"
-            : "text-slate-600 bg-slate-100";
-      deltaBadge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${deltaColor}">${sign}${diff.toFixed(2)} vs S${prevSem}</span>`;
-    }
-
-    const barsHtml = sems
-      .map((s) => {
-        const info = getSemesterSummary(s);
-        const gpaNum = Number(info.gpa || 0);
-        const heightPct = info.hasData
-          ? Math.max(10, Math.min(100, Math.round((gpaNum / 4) * 100)))
-          : 6;
-        const selected = s === appState.activeSemester;
-
-        let barTone = "bg-slate-200/70";
-        if (info.hasData) {
-          if (selected) barTone = "bg-emeraldDark shadow-sm";
-          else if (gpaNum >= targetLine)
-            barTone = "bg-emeraldLeaf/80 group-hover:bg-emeraldDark";
-          else barTone = "bg-amber-400/85 group-hover:bg-amber-500";
-        }
-
-        const gpaDisplay = info.hasData
-          ? appState.hideGpa
-            ? "•••"
-            : formatGpaValue(info.gpa, true)
-          : "-";
-
-        return `
-          <button
-            type="button"
-            onclick="selectActiveSemester(${s})"
-            class="flex-1 min-w-[34px] flex flex-col items-center gap-1.5 group cursor-pointer focus:outline-none"
-          >
-            <span class="text-[10px] font-extrabold tabular-nums ${selected ? "text-emeraldDark" : "text-slate-700"}">
-              ${gpaDisplay}
-            </span>
-            <div class="w-full max-w-[36px] h-28 rounded-2xl bg-sageCanvas/90 border border-emerald-950/5 flex items-end p-1 relative overflow-hidden">
-              <div
-                class="w-full rounded-xl transition-all duration-300 ${barTone}"
-                style="height: ${heightPct}%"
-              ></div>
-            </div>
-            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold transition-colors ${
-              selected
-                ? "bg-emeraldDark text-white"
-                : "text-slate-500 group-hover:text-slate-900"
-            }">S${s}</span>
-          </button>
-        `;
-      })
-      .join("");
-
-    trendChart.className = "space-y-3";
-    trendChart.innerHTML = `
-      <div class="relative pt-1">
-        <div
-          class="pointer-events-none absolute inset-x-0 flex items-center z-10"
-          style="bottom: calc(1.75rem + (${targetLinePct}% * 0.72));"
-        >
-          <div class="w-full border-t border-dashed border-emeraldDark/35"></div>
-          <span class="ml-1.5 px-1.5 py-0.5 rounded bg-paper/95 border border-emerald-950/10 text-[9px] font-extrabold text-emeraldDark tabular-nums shrink-0">
-            Target ${targetLine.toFixed(2)}
-          </span>
-        </div>
-
-        <div class="flex items-end gap-2 overflow-x-auto pb-1">
-          ${barsHtml}
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[11px]">
-        <div class="flex items-center gap-2 text-slate-600 font-semibold">
-          <span>Semester ${appState.activeSemester}:</span>
-          <strong class="text-slate-900 font-extrabold tabular-nums">
-            ${activeInfo.hasData ? `IPS ${appState.hideGpa ? "•••" : formatGpaValue(activeInfo.gpa, true)} · ${activeInfo.sks} SKS` : "Belum ada data"}
-          </strong>
-          ${deltaBadge}
-        </div>
-        <div class="flex items-center gap-3 text-[10px] font-bold text-slate-500">
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emeraldLeaf"></span>Target atau lebih</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Di bawah target</span>
-        </div>
-      </div>
-    `;
+    trendChart.innerHTML = renderSemesterTrendBarCard(sems, ov);
   }
 
   const distList = document.getElementById("gradeDistributionList");
