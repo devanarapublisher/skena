@@ -1,4 +1,5 @@
 <section id="page-target" class="space-y-4">
+  <!-- Baris Atas: Kontrol Target (Kiri) + Ringkasan & Arahan (Kanan) -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
     <!-- Panel Kontrol Input -->
     <div
@@ -121,76 +122,74 @@
       </div>
     </div>
 
-    <!-- Panel Hasil & Simulasi Mata Kuliah -->
-    <div class="lg:col-span-7 space-y-4">
-      <div
-        class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-4"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-extrabold text-slate-900">
-            Ringkasan Perhitungan
-          </h3>
-          <span
-            id="targetStatusBadge"
-            class="px-2.5 py-1 rounded-full bg-sageSoft text-emeraldDark text-[11px] font-extrabold"
-          >
-            Rencana Aksi
-          </span>
-        </div>
+    <!-- Panel Hasil Perhitungan -->
+    <div
+      class="lg:col-span-7 bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-4"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-extrabold text-slate-900">
+          Ringkasan Perhitungan
+        </h3>
+        <span
+          id="targetStatusBadge"
+          class="px-2.5 py-1 rounded-full bg-sageSoft text-emeraldDark text-[11px] font-extrabold"
+        >
+          Rencana Aksi
+        </span>
+      </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div
-            class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1"
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div
+          class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1"
+        >
+          <p class="text-[11px] font-bold text-slate-500">IPS Dibutuhkan</p>
+          <p
+            id="requiredIpsValue"
+            class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums"
           >
-            <p class="text-[11px] font-bold text-slate-500">IPS Dibutuhkan</p>
-            <p
-              id="requiredIpsValue"
-              class="text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums"
-            >
-              -
-            </p>
-          </div>
-
-          <div
-            class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1.5"
-          >
-            <p class="text-[11px] font-bold text-slate-500">
-              Proyeksi IPK (Sesuai Asumsi IPS)
-            </p>
-            <p
-              id="projectedCpaValue"
-              class="text-lg sm:text-xl font-extrabold text-emeraldDark tabular-nums"
-            >
-              -
-            </p>
-            <p
-              id="projectedCpaHint"
-              class="text-[11px] text-slate-500 leading-relaxed"
-            ></p>
-          </div>
+            -
+          </p>
         </div>
 
         <div
-          class="p-3.5 rounded-2xl bg-sageSoft/70 border border-emerald-900/10 space-y-1"
+          class="p-3.5 rounded-2xl bg-sageCanvas border border-emerald-900/10 space-y-1.5"
         >
-          <p
-            class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-800"
-          >
-            Arahan Aksi
+          <p class="text-[11px] font-bold text-slate-500">
+            Proyeksi IPK (Sesuai Asumsi IPS)
           </p>
           <p
-            id="targetRecommendationText"
-            class="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed"
+            id="projectedCpaValue"
+            class="text-lg sm:text-xl font-extrabold text-emeraldDark tabular-nums"
           >
-            Belum ada data, coba simulasi dari sini
+            -
           </p>
+          <p
+            id="projectedCpaHint"
+            class="text-[11px] text-slate-500 leading-relaxed"
+          ></p>
         </div>
-
-        <div id="impossibleTargetGuideContainer"></div>
       </div>
 
-      <!-- Slot Simulasi MK & Prediksi Nilai (terpisah dari Transkrip asli) -->
-      <div id="simSem7Container"></div>
+      <div
+        class="p-3.5 rounded-2xl bg-sageSoft/70 border border-emerald-900/10 space-y-1"
+      >
+        <p
+          class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-800"
+        >
+          Arahan Aksi
+        </p>
+        <p
+          id="targetRecommendationText"
+          class="text-xs sm:text-sm font-bold text-slate-900 leading-relaxed"
+        >
+          Belum ada data, coba simulasi dari sini
+        </p>
+      </div>
+
+      <div id="impossibleTargetGuideContainer"></div>
     </div>
   </div>
+
+  <!-- Baris Bawah Full-Width: Simulasi MK & Prediksi Nilai -->
+  <div id="simSem7Container" class="w-full"></div>
 </section>
