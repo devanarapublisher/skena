@@ -585,7 +585,6 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
 
   return `
     <div class="space-y-3">
-      <!-- Ringkasan Status Akademik ala KIP-K -->
       <div class="rounded-2xl bg-sageCanvas/85 border border-emerald-950/10 p-3.5 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
@@ -613,12 +612,10 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
         </div>
       </div>
 
-      <!-- Daftar Bar Card per Semester -->
       <div class="space-y-2 max-h-80 overflow-y-auto pr-0.5">
         ${cardsHtml}
       </div>
 
-      <!-- Legenda Bawah -->
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10px] font-bold text-slate-500">
         <span>Klik kartu semester untuk menyorot IPS aktif</span>
         <div class="flex items-center gap-3">
@@ -626,6 +623,262 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>&lt; Target</span>
           <span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-emeraldDark/60"></span>Garis Target</span>
         </div>
+      </div>
+    </div>
+  `;
+}
+
+// Donut Chart untuk Distribusi Huruf Mutu
+function renderGradeDonutChart(counts = {}, totalCourses = 0) {
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+
+  if (!hasCourseData() || totalCourses <= 0) {
+    const emptyRows = GRADE_ORDER.map(
+      (g) => `
+      <div class="flex items-center justify-between gap-2 text-xs py-0.5">
+        <span class="inline-flex items-center gap-2 font-bold text-slate-500">
+          <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${GRADE_COLORS[g] || "#134E2E"}"></span>
+          <span>${g}</span>
+        </span>
+        <span class="font-extrabold text-slate-400 tabular-nums">-</span>
+      </div>
+    `,
+    ).join("");
+
+    return `
+      <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
+        <div class="sm:col-span-5 flex flex-col items-center justify-center py-2">
+          <div class="relative w-32 h-32 flex items-center justify-center">
+            <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
+              <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="text-base font-extrabold text-slate-400 tabular-nums">0</span>
+              <span class="text-[10px] font-bold text-slate-400">MK</span>
+            </div>
+          </div>
+        </div>
+        <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
+          ${emptyRows}
+        </div>
+      </div>
+    `;
+  }
+
+  let accumulatedLen = 0;
+  const segmentsHtml = GRADE_ORDER.map((g) => {
+    const cnt = Number(counts[g] || 0);
+    if (cnt <= 0) return "";
+    const ratio = cnt / totalCourses;
+    const dashLen = Math.max(0, ratio * circumference);
+    const dashOffset = -accumulatedLen;
+    accumulatedLen += dashLen;
+    const color = GRADE_COLORS[g] || "#134E2E";
+
+    return `
+      <circle
+        cx="56"
+        cy="56"
+        r="${radius}"
+        fill="none"
+        stroke="${color}"
+        stroke-width="14"
+        stroke-dasharray="${dashLen.toFixed(2)} ${circumference.toFixed(2)}"
+        stroke-dashoffset="${dashOffset.toFixed(2)}"
+        class="transition-all duration-300"
+      >
+        <title>Nilai ${g}: ${cnt} MK (${Math.round(ratio * 100)}%)</title>
+      </circle>
+    `;
+  }).join("");
+
+  const legendRows = GRADE_ORDER.map((g) => {
+    const cnt = Number(counts[g] || 0);
+    const pct = totalCourses > 0 ? Math.round((cnt / totalCourses) * 100) : 0;
+    const color = GRADE_COLORS[g] || "#134E2E";
+    return `
+      <div class="flex items-center justify-between gap-2 text-xs py-0.5">
+        <span class="inline-flex items-center gap-2 font-bold text-slate-700 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color}"></span>
+          <span class="font-extrabold tabular-nums">${g}</span>
+        </span>
+        <span class="font-extrabold text-slate-900 tabular-nums shrink-0">
+          ${cnt} <span class="text-[10px] font-bold text-slate-500">(${pct}%)</span>
+        </span>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
+      <div class="sm:col-span-5 flex flex-col items-center justify-center py-1">
+        <div class="relative w-32 h-32 flex items-center justify-center">
+          <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
+            <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
+            ${segmentsHtml}
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <span class="text-lg font-extrabold text-slate-900 tabular-nums leading-none">${totalCourses}</span>
+            <span class="text-[10px] font-bold text-slate-500 mt-1">Total MK</span>
+          </div>
+        </div>
+      </div>
+      <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
+        ${legendRows}
+      </div>
+    </div>
+  `;
+}
+
+// Grafik Pertumbuhan IPK Kumulatif per Semester
+function renderIpkGrowthChart(sems = [], ov = null) {
+  const targetLine = Math.max(
+    2.0,
+    Math.min(
+      4.0,
+      Number(document.getElementById("targetCpaInput")?.value || 3.0),
+    ),
+  );
+
+  const allCourses = Array.isArray(appState.courses) ? appState.courses : [];
+  const points = [];
+  let runningPoints = 0;
+  let runningSks = 0;
+
+  sems.forEach((s) => {
+    const semNum = Number(s);
+    const semCourses = allCourses.filter(
+      (c) => Number(c.semester || 1) === semNum,
+    );
+    semCourses.forEach((c) => {
+      const sks = Math.max(0, Number(c.sks || 0));
+      const grade = String(c.grade || "").toUpperCase();
+      const pt = getGradePoint(grade);
+      if (grade !== "E") {
+        runningSks += sks;
+        runningPoints += pt * sks;
+      }
+    });
+
+    if (runningSks > 0) {
+      points.push({
+        sem: semNum,
+        ipk: Number((runningPoints / runningSks).toFixed(2)),
+        sksLulus: runningSks,
+      });
+    }
+  });
+
+  if (!ov?.hasData || points.length === 0) {
+    return `
+      <div class="rounded-2xl bg-sageCanvas/75 border border-emerald-950/10 p-5 text-center space-y-1">
+        <p class="text-xs font-extrabold text-slate-700">Grafik Pertumbuhan IPK Belum Tersedia</p>
+        <p class="text-[11px] text-slate-500">Masukkan atau unggah nilai KHS untuk melihat alur kenaikan IPK per semester.</p>
+      </div>
+    `;
+  }
+
+  const width = 420;
+  const height = 156;
+  const padLeft = 34;
+  const padRight = 16;
+  const padTop = 18;
+  const padBottom = 26;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const minScale = 2.0;
+  const maxScale = 4.0;
+  const scaleValue = (val) => {
+    const clamped = Math.max(
+      minScale,
+      Math.min(maxScale, Number(val || minScale)),
+    );
+    const ratio = (clamped - minScale) / (maxScale - minScale);
+    return padTop + plotH - ratio * plotH;
+  };
+
+  const coords = points.map((pt, idx) => {
+    const x =
+      points.length === 1
+        ? padLeft + plotW / 2
+        : padLeft + (idx / (points.length - 1)) * plotW;
+    const y = scaleValue(pt.ipk);
+    return { ...pt, x, y };
+  });
+
+  const linePath = coords
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(" ");
+
+  const areaPath =
+    coords.length > 0
+      ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+      : "";
+
+  const targetY = scaleValue(targetLine);
+  const firstPt = coords[0];
+  const lastPt = coords[coords.length - 1];
+  const growthDiff = Number((lastPt.ipk - firstPt.ipk).toFixed(2));
+  const growthSign = growthDiff > 0 ? "+" : "";
+  const growthBadgeClass =
+    growthDiff > 0
+      ? "bg-sageSoft text-emeraldDark"
+      : growthDiff < 0
+        ? "bg-amber-100 text-amber-900"
+        : "bg-slate-100 text-slate-600";
+
+  const yTicks = [4.0, 3.5, 3.0, 2.5, 2.0]
+    .map((tick) => {
+      const y = scaleValue(tick);
+      return `
+      <line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="#DCE5DF" stroke-width="1" stroke-dasharray="2 3" />
+      <text x="${padLeft - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9" font-weight="700" fill="#64748B">${tick.toFixed(1)}</text>
+    `;
+    })
+    .join("");
+
+  const dotsAndLabels = coords
+    .map((p) => {
+      const isActive = Number(p.sem) === Number(appState.activeSemester);
+      const labelStr = appState.hideGpa ? "•••" : p.ipk.toFixed(2);
+      return `
+        <g class="cursor-pointer" onclick="selectActiveSemester(${p.sem})">
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isActive ? 6 : 4}" fill="${isActive ? "#134E2E" : "#2E7D52"}" stroke="#FFFFFF" stroke-width="2" />
+          <text x="${p.x.toFixed(1)}" y="${Math.max(11, p.y - 8).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#1E293B"}">${labelStr}</text>
+          <text x="${p.x.toFixed(1)}" y="${height - 7}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#64748B"}">S${p.sem}</text>
+        </g>
+      `;
+    })
+    .join("");
+
+  return `
+    <div class="space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-extrabold text-slate-800">Lintasan IPK Kumulatif</span>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${growthBadgeClass}">
+            ${appState.hideGpa ? "•••" : `${growthSign}${growthDiff.toFixed(2)} (S${firstPt.sem} → S${lastPt.sem})`}
+          </span>
+        </div>
+        <span class="text-[10px] font-extrabold text-emeraldDark tabular-nums">Target ${targetLine.toFixed(2)}</span>
+      </div>
+
+      <div class="rounded-2xl bg-sageCanvas/60 border border-emerald-950/10 p-2">
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-40 overflow-visible">
+          <defs>
+            <linearGradient id="ipkGrowthAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#134E2E" stop-opacity="0.24" />
+              <stop offset="100%" stop-color="#134E2E" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          ${yTicks}
+          <line x1="${padLeft}" y1="${targetY.toFixed(1)}" x2="${width - padRight}" y2="${targetY.toFixed(1)}" stroke="#134E2E" stroke-width="1.2" stroke-dasharray="4 3" opacity="0.55" />
+          ${areaPath ? `<path d="${areaPath}" fill="url(#ipkGrowthAreaGrad)" />` : ""}
+          ${linePath ? `<path d="${linePath}" fill="none" stroke="#134E2E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ""}
+          ${dotsAndLabels}
+        </svg>
       </div>
     </div>
   `;
@@ -707,9 +960,10 @@ function renderHomeView() {
     homeQuoteText.textContent = MOTIVATIONAL_QUOTES[idx];
   }
 
+  const sems = getAvailableSemesters();
+
   const trendChart = document.getElementById("semesterTrendChart");
   if (trendChart) {
-    const sems = getAvailableSemesters();
     trendChart.innerHTML = renderSemesterTrendBarCard(sems, ov);
   }
 
@@ -717,17 +971,22 @@ function renderHomeView() {
   if (distList) {
     const counts = {};
     GRADE_ORDER.forEach((g) => (counts[g] = 0));
+    let totalCourses = 0;
     (appState.courses || []).forEach((c) => {
       const g = String(c.grade || "").toUpperCase();
-      if (g in counts) counts[g] += 1;
+      if (g in counts) {
+        counts[g] += 1;
+        totalCourses += 1;
+      }
     });
-    const maxCount = Math.max(1, ...Object.values(counts));
-    distList.innerHTML = GRADE_ORDER.map((g) => {
-      const cnt = counts[g];
-      const w = hasCourseData() ? Math.round((cnt / maxCount) * 100) : 0;
-      const color = GRADE_COLORS[g] || "#134E2E";
-      return `<div class="flex items-center gap-2.5 text-xs"><span class="w-6 font-extrabold text-slate-700 tabular-nums">${g}</span><div class="flex-1 h-2 rounded-full bg-sageCanvas overflow-hidden"><div class="h-full rounded-full" style="width: ${w}%; background-color: ${color}"></div></div><span class="w-6 text-right font-bold text-slate-500 tabular-nums">${hasCourseData() ? cnt : "-"}</span></div>`;
-    }).join("");
+    distList.innerHTML = `
+      <div class="space-y-4">
+        ${renderGradeDonutChart(counts, totalCourses)}
+        <div class="pt-3 border-t border-slate-100">
+          ${renderIpkGrowthChart(sems, ov)}
+        </div>
+      </div>
+    `;
   }
   recalculateHomeSem7Simulation();
   refreshLucideIcons();
