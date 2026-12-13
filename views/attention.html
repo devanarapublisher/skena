@@ -1,52 +1,62 @@
 <section id="page-attention" class="space-y-4">
+  <!-- Header & Ringkasan Simulasi -->
   <div
-    class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
   >
-    <div class="space-y-1">
-      <div class="flex items-center gap-2">
+    <div class="space-y-1 min-w-0">
+      <div class="flex flex-wrap items-center gap-2">
         <span
-          class="w-7 h-7 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center"
+          class="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900"
         >
-          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+          <i
+            data-lucide="alert-triangle"
+            class="w-4 h-4 text-amber-600 shrink-0"
+          ></i>
+          <span>Perlu Perhatian (Semua Semester)</span>
         </span>
-        <h2 class="text-sm sm:text-base font-extrabold text-slate-900">
-          Perlu Perhatian (Semua Semester)
-        </h2>
         <span
           id="attentionCountBadge"
-          class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold tabular-nums"
-          >0 MK</span
+          class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 text-[11px] font-extrabold tabular-nums"
         >
+          0 MK
+        </span>
+        <span
+          id="attentionTotalSksBadge"
+          class="px-2.5 py-0.5 rounded-full bg-sageCanvas border border-emerald-950/10 text-slate-700 text-[11px] font-bold tabular-nums"
+        >
+          0 SKS
+        </span>
       </div>
-      <p class="text-xs text-slate-500">
-        Daftar mata kuliah bernilai C atau E dari seluruh semester — simulasi
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Daftar mata kuliah bernilai C/C+ atau E dari seluruh semester — simulasi
         saja, tidak mengubah transkrip asli.
       </p>
     </div>
 
     <div
-      class="flex items-center gap-3 bg-sageCanvas border border-emerald-900/10 px-3.5 py-2.5 rounded-2xl shrink-0"
+      class="rounded-2xl bg-sageCanvas border border-emerald-900/15 px-4 py-2.5 flex items-center justify-between sm:justify-end gap-4 shrink-0"
     >
       <div>
-        <p class="text-[10px] font-bold text-slate-500 uppercase">
+        <p
+          class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500"
+        >
           Proyeksi IPK Simulasi
         </p>
         <p
           id="retakeSimCpa"
-          class="text-base font-extrabold text-emeraldDark tabular-nums"
+          class="text-lg font-extrabold text-emeraldDark tabular-nums leading-tight"
         >
           -
         </p>
       </div>
-      <button
-        type="button"
-        onclick="applyRetakeSimulation()"
-        class="flutter-tap px-3 py-2 rounded-xl bg-emeraldDark hover:bg-emerald-950 text-white text-xs font-extrabold cursor-pointer"
+      <span
+        class="px-2.5 py-1 rounded-xl bg-sageSoft text-emeraldDark text-[11px] font-extrabold"
       >
         Simulasi
-      </button>
+      </span>
     </div>
   </div>
 
-  <div id="attentionListContainer" class="space-y-2.5"></div>
+  <!-- Daftar MK Aktif & Yang Sudah Diperbaiki -->
+  <div id="attentionListContainer" class="space-y-3"></div>
 </section>
