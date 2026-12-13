@@ -201,15 +201,12 @@
         class="pt-4 border-t border-rule flex items-center justify-between gap-2"
       >
         <div class="min-w-0">
-          <p
-            id="sideStudentName"
-            class="text-xs font-bold text-ink truncate"
-          >
+          <p id="sideStudentName" class="text-xs font-bold text-ink truncate">
             Isi nama di profil
           </p>
           <p
-            id="syncStatusText"
-            class="text-[10px] text-emeraldDark font-semibold"
+            id="sideStudentMeta"
+            class="text-[10px] text-emeraldDark font-semibold truncate"
           >
             Tersimpan di Perangkat
           </p>
@@ -248,7 +245,9 @@
       <header
         class="app-header bg-paper/95 backdrop-blur border-b border-rule px-4 lg:px-8 pt-safe pb-3 sticky top-0 z-30"
       >
-        <div class="workspace-container max-w-6xl mx-auto flex items-center justify-between gap-3">
+        <div
+          class="workspace-container max-w-6xl mx-auto flex items-center justify-between gap-3"
+        >
           <div class="header-identity flex items-center gap-2.5 min-w-0">
             <div
               class="header-mark brand-mark w-9 h-9 rounded-xl bg-emeraldDark text-paper flex items-center justify-center shrink-0"
@@ -328,7 +327,9 @@
             <div id="oneLineSummary" class="summary-main" aria-live="polite">
               <div class="summary-gpa">
                 <span class="summary-label">IPK kumulatif</span>
-                <strong id="summaryGpaValue" class="summary-gpa-value">-</strong>
+                <strong id="summaryGpaValue" class="summary-gpa-value"
+                  >-</strong
+                >
               </div>
               <div class="summary-details">
                 <span id="summarySksValue" class="summary-sks-value"

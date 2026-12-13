@@ -149,6 +149,41 @@ function linkRetakeCourse(oldCourseId, newCourseId) {
   const key = `${Number(oldCourseId)}->${Number(newCourseId)}`;
   answerRetakeConfirmation(key, true);
 }
+
+function getLatestTranscriptSemester(
+  courses = appState.courses,
+  student = appState.student,
+) {
+  const fromCourses = Array.isArray(courses)
+    ? courses.reduce((maxSem, c) => {
+        const s = Number(c?.semester || 0);
+        return s > maxSem ? s : maxSem;
+      }, 0)
+    : 0;
+
+  if (fromCourses > 0) return fromCourses;
+
+  const fromStudent = Number(
+    student?.current_semester ||
+      student?.semester ||
+      student?.active_semester ||
+      0,
+  );
+  if (fromStudent > 0) return fromStudent;
+
+  const sems = getAvailableSemesters();
+  return sems.length > 0 ? Number(sems[sems.length - 1]) : 1;
+}
+
+function getStudentIdentitySubtitle(student = appState.student) {
+  const nim = String(student?.nim || student?.nim_or_note || "").trim();
+  const email = String(student?.email || "").trim();
+
+  if (nim) return nim;
+  if (email) return email;
+  return "Tersimpan di Perangkat";
+}
+
 function getAcademicOverview() {
   const courses = Array.isArray(appState.courses) ? appState.courses : [];
   const targetSks = Math.max(1, Number(appState.student?.target_sks || 144));
@@ -188,8 +223,12 @@ function getAcademicOverview() {
     // Dianggap ngulang beneran HANYA kalau kode SAMA DAN nama SAMA
     // Kalau cuma kode sama tapi nama beda (Basis Data vs Sistem Basis Data), itu dianggap MK beda
     const isSameCode =
-      String(c.code || "").trim().toLowerCase() &&
-      String(c.code || "").trim().toLowerCase() ===
+      String(c.code || "")
+        .trim()
+        .toLowerCase() &&
+      String(c.code || "")
+        .trim()
+        .toLowerCase() ===
         String(replacement?.code || "")
           .trim()
           .toLowerCase();
@@ -273,9 +312,13 @@ function applyWorkspacePayload(data) {
     data.reflections && typeof data.reflections === "object"
       ? data.reflections
       : {};
-  const sems = getAvailableSemesters();
-  if (!sems.includes(appState.activeSemester))
-    appState.activeSemester = sems[sems.length - 1] || 1;
+
+  // Ikuti semester terakhir dari transkrip yang masuk
+  appState.activeSemester = getLatestTranscriptSemester(
+    appState.courses,
+    appState.student,
+  );
+
   appState.retakeDrafts = {};
   // Load konfirmasi dari localStorage dulu, baru gabung dengan yang ada
   let savedConfirmations = {};
@@ -307,7 +350,12 @@ function applyWorkspacePayload(data) {
 
 function updateChromeUi() {
   const name = String(appState.student.student_name || "").trim();
-  const sem = appState.activeSemester || 1;
+  const sem =
+    getLatestTranscriptSemester(appState.courses, appState.student) ||
+    appState.activeSemester ||
+    1;
+  appState.activeSemester = sem;
+
   const targetSks = Number(appState.student.target_sks || 144);
   const ov = getAcademicOverview();
   const lowCount = ov.hasData
@@ -316,6 +364,10 @@ function updateChromeUi() {
   const cum = getCumulativeSummary();
   const greetingHeading = document.getElementById("greetingHeading");
   const sideStudentName = document.getElementById("sideStudentName");
+  const sideStudentMeta =
+    document.getElementById("sideStudentMeta") ||
+    document.getElementById("sideStudentSubtitle") ||
+    document.getElementById("sideStorageLabel");
   const sideSemBadge = document.getElementById("sideSemBadge");
   const topSemBadge = document.getElementById("topSemBadge");
   const sideAlertCount = document.getElementById("sideAlertCount");
@@ -330,6 +382,8 @@ function updateChromeUi() {
     greetingHeading.textContent = name ? `Halo, ${name}!` : "Halo!";
   if (sideStudentName)
     sideStudentName.textContent = name || "Isi nama di profil";
+  if (sideStudentMeta)
+    sideStudentMeta.textContent = getStudentIdentitySubtitle(appState.student);
   if (sideSemBadge) sideSemBadge.textContent = `Sem. ${sem}`;
   if (topSemBadge) topSemBadge.textContent = `Sem. ${sem}`;
   if (sideAlertCount) sideAlertCount.textContent = String(lowCount);
