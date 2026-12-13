@@ -357,6 +357,7 @@ function ensureSimCoursesState() {
   }
   return appState.simCourses;
 }
+
 // Sinkronkan slider Simulator Target saat daftar MK simulasi berubah
 function syncTargetSimulatorFromSimCourses() {
   const nextSksInput = document.getElementById("nextSemSksInput");
@@ -459,6 +460,7 @@ function updateSimCourse(simId, patch = {}) {
   syncTargetSimulatorFromSimCourses();
   showToast("Item simulasi diperbarui.", "success");
 }
+
 function saveInlineSimCourseEdit(simId) {
   const idNum = Number(simId);
   const semVal = document.getElementById(`editSimSem_${idNum}`)?.value;
@@ -1962,36 +1964,170 @@ function renderRetakePromptsHtml(pendingPrompts = []) {
 function renderAttentionView() {
   const ov = getAcademicOverview();
   const badge = document.getElementById("attentionCountBadge");
+  const totalSksBadge = document.getElementById("attentionTotalSksBadge");
   const container = document.getElementById("attentionListContainer");
-  if (badge) badge.textContent = `${ov.activeAttentionCourses.length} MK`;
+
+  const activeCount = ov.activeAttentionCourses?.length || 0;
+  const activeSks = (ov.activeAttentionCourses || []).reduce(
+    (sum, item) => sum + Math.max(0, Number(item.sks || 0)),
+    0,
+  );
+
+  if (badge) badge.textContent = `${activeCount} MK`;
+  if (totalSksBadge) totalSksBadge.textContent = `${activeSks} SKS`;
   if (!container) return;
+
   if (!ov.hasData) {
-    container.innerHTML = `<div class="bg-white rounded-3xl border border-emerald-950/10 p-6 text-center space-y-2"><p class="text-sm font-extrabold text-slate-900">Belum ada data, coba simulasi dari sini</p><p class="text-xs text-slate-500">Input KHS atau upload PDF dulu untuk melihat mata kuliah bernilai C atau E.</p></div>`;
+    container.innerHTML = `
+      <div class="bg-white rounded-3xl border border-emerald-950/10 p-6 text-center space-y-1.5">
+        <p class="text-sm font-extrabold text-slate-900">Belum ada data, coba simulasi dari sini</p>
+        <p class="text-xs text-slate-500">Input KHS atau upload PDF dulu untuk melihat mata kuliah bernilai C atau E.</p>
+      </div>
+    `;
     updateAttentionSimulationPreview();
     refreshLucideIcons();
     return;
   }
+
   const promptsHtml = renderRetakePromptsHtml(ov.pendingPrompts);
+
   const activeListHtml =
-    ov.activeAttentionCourses.length === 0
-      ? `<div class="bg-white rounded-3xl border border-emerald-950/10 p-5 text-center space-y-1"><p class="text-sm font-extrabold text-slate-900">Tidak ada MK aktif yang perlu perhatian</p><p class="text-xs text-slate-500">Semua MK bermasalah sudah teratasi atau tidak ada nilai E/C/C+ aktif.</p></div>`
-      : `<div class="space-y-2.5">${ov.activeAttentionCourses
-          .map((c, idx) => {
-            const isMarked = appState.retakeDrafts[c.id] === "A";
-            const gradeBadgeStyle =
-              String(c.grade).toUpperCase() === "E"
-                ? "bg-rose-100 text-rose-800"
-                : "bg-amber-100 text-amber-900";
-            const candidates = findRetakeCandidates(c, appState.courses || []);
-            const topCand = candidates[0] || null;
-            return `<div class="bg-white rounded-3xl border ${isMarked ? "border-emeraldDark ring-1 ring-emeraldDark/20" : "border-emerald-950/10"} p-4 space-y-3"><div class="flex items-start justify-between gap-3"><div class="space-y-1 min-w-0"><div class="flex flex-wrap items-center gap-1.5"><span class="text-[11px] font-extrabold text-slate-400 tabular-nums">#${idx + 1}</span><span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${gradeBadgeStyle}">Nilai ${escapeHtml(c.grade)}</span><span class="text-[11px] font-bold text-slate-600 tabular-nums">Semester ${Number(c.semester || 1)} · ${Number(c.sks || 0)} SKS</span></div><p class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)}</p></div><div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">${topCand ? `<button type="button" onclick="linkRetakeCourse(${c.id}, ${topCand.id})" class="flutter-tap px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-extrabold cursor-pointer">Jadikan Pengulangan (${escapeHtml(topCand.name)} · Sem ${Number(topCand.semester || 1)})</button>` : ""}<button type="button" onclick="toggleMarkRetake(${c.id})" class="flutter-tap px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${isMarked ? "bg-emeraldDark text-white" : "bg-sageCanvas hover:bg-sageSoft text-emeraldDark border border-emerald-900/15"}"><i data-lucide="${isMarked ? "check" : "bookmark-plus"}" class="w-3.5 h-3.5"></i><span>${isMarked ? "Ditandai mau diulang" : "Tandai mau diulang"}</span></button></div></div></div>`;
-          })
-          .join("")}</div>`;
+    activeCount === 0
+      ? `
+        <div class="bg-white rounded-2xl border border-emerald-950/10 p-4 text-center space-y-1">
+          <p class="text-xs sm:text-sm font-extrabold text-slate-900">Tidak ada MK aktif yang perlu perhatian</p>
+          <p class="text-xs text-slate-500">Semua MK bermasalah sudah teratasi atau tidak ada nilai E/C/C+ aktif.</p>
+        </div>
+      `
+      : `
+        <div class="space-y-2">
+          ${ov.activeAttentionCourses
+            .map((c, idx) => {
+              const isMarked = appState.retakeDrafts[c.id] === "A";
+              const gradeUp = String(c.grade || "").toUpperCase();
+              const gradeBadgeStyle =
+                gradeUp === "E"
+                  ? "bg-rose-100 text-rose-800"
+                  : "bg-amber-100 text-amber-950";
+              const candidates = findRetakeCandidates(
+                c,
+                appState.courses || [],
+              );
+              const topCand = candidates[0] || null;
+
+              return `
+                <div class="bg-white rounded-2xl border ${
+                  isMarked
+                    ? "border-emeraldDark ring-1 ring-emeraldDark/20 bg-sageCanvas/40"
+                    : "border-emerald-950/10 hover:border-emerald-950/20"
+                } px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-[11px] font-extrabold text-slate-400 tabular-nums">#${idx + 1}</span>
+                      <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${gradeBadgeStyle}">
+                        Nilai ${escapeHtml(c.grade)}
+                      </span>
+                      <span class="text-[11px] font-bold text-slate-500 tabular-nums">
+                        Semester ${Number(c.semester || 1)} · ${Number(c.sks || 0)} SKS
+                      </span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words">
+                      ${escapeHtml(c.name)}
+                    </p>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    ${
+                      topCand
+                        ? `
+                          <button
+                            type="button"
+                            onclick="linkRetakeCourse(${c.id}, ${topCand.id})"
+                            class="flutter-tap px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-extrabold cursor-pointer"
+                          >
+                            Ulang → ${escapeHtml(topCand.name)} (Sem ${Number(topCand.semester || 1)})
+                          </button>
+                        `
+                        : ""
+                    }
+                    <button
+                      type="button"
+                      onclick="toggleMarkRetake(${c.id})"
+                      class="flutter-tap px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
+                        isMarked
+                          ? "bg-emeraldDark text-white"
+                          : "bg-sageCanvas hover:bg-sageSoft text-emeraldDark border border-emerald-900/15"
+                      }"
+                    >
+                      <i data-lucide="${isMarked ? "check" : "bookmark-plus"}" class="w-3.5 h-3.5"></i>
+                      <span>${isMarked ? "Ditandai mau diulang" : "Tandai mau diulang"}</span>
+                    </button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+
   const fixedListHtml =
     ov.fixedCourses.length === 0
       ? ""
-      : `<div class="pt-4 space-y-2.5"><div class="flex items-center justify-between"><h3 class="text-sm font-extrabold text-emeraldDark">Yang Udah Berhasil Diperbaiki ✅</h3><span class="text-xs font-bold text-emerald-800">${ov.fixedCourses.length} MK</span></div><div class="space-y-2">${ov.fixedCourses.map((c) => `<div class="bg-sageSoft/70 rounded-2xl border border-emerald-900/10 p-3.5 flex items-center justify-between gap-3"><div><p class="text-sm font-extrabold text-slate-900">${escapeHtml(c.name)}</p><p class="text-xs text-slate-600">${escapeHtml(c.grade)} → <strong class="text-emeraldDark">${escapeHtml(c.replacementGrade)}</strong> ✅ (Sem ${c.replacementSemester})</p></div><span class="px-2.5 py-1 rounded-xl bg-white text-emeraldDark text-xs font-extrabold tabular-nums">Naik +${Number(c.gradeDiff || 0).toFixed(2)}</span></div>`).join("")}</div><p class="text-xs font-bold text-slate-700 bg-white rounded-2xl border border-emerald-950/10 p-3">Kamu udah berhasil naikin ${ov.fixedCourses.length} matkul. IPK Lulus kamu saat ini di <span class="text-emeraldDark font-extrabold">${appState.hideGpa ? "•••" : ov.ipkLulus.toFixed(2)}</span> gara-gara ini.</p></div>`;
-  container.innerHTML = `<div class="space-y-3">${promptsHtml}<h3 class="text-sm font-extrabold text-slate-900">Yang Masih Perlu Perhatian (Yang Belum Beres)</h3>${activeListHtml}${fixedListHtml}</div>`;
+      : `
+        <div class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-emeraldDark">
+              Yang Udah Berhasil Diperbaiki ✅
+            </h3>
+            <span class="px-2.5 py-0.5 rounded-full bg-sageSoft text-emeraldDark text-[11px] font-extrabold tabular-nums">
+              ${ov.fixedCourses.length} MK
+            </span>
+          </div>
+
+          <div class="space-y-2">
+            ${ov.fixedCourses
+              .map(
+                (c) => `
+                  <div class="bg-sageCanvas/80 rounded-2xl border border-emerald-900/10 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${escapeHtml(c.name)}</p>
+                      <p class="text-[11px] text-slate-600 tabular-nums">
+                        ${escapeHtml(c.grade)} → <strong class="text-emeraldDark">${escapeHtml(c.replacementGrade)}</strong> ✅ (Sem ${c.replacementSemester})
+                      </p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-950/10 text-emeraldDark text-[11px] font-extrabold tabular-nums shrink-0">
+                      +${Number(c.gradeDiff || 0).toFixed(2)}
+                    </span>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+
+          <p class="text-xs font-bold text-slate-700 bg-sageSoft/60 rounded-2xl px-3.5 py-2.5">
+            Kamu udah berhasil naikin ${ov.fixedCourses.length} matkul. IPK Lulus kamu saat ini di
+            <span class="text-emeraldDark font-extrabold tabular-nums">${appState.hideGpa ? "•••" : ov.ipkLulus.toFixed(2)}</span>
+            gara-gara ini.
+          </p>
+        </div>
+      `;
+
+  container.innerHTML = `
+    <div class="space-y-4">
+      ${promptsHtml}
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-2 px-1">
+          <h3 class="text-xs sm:text-sm font-extrabold text-slate-900">
+            Yang Masih Perlu Perhatian (Yang Belum Beres)
+          </h3>
+          <span class="text-[11px] font-bold text-slate-500 tabular-nums">${activeCount} MK</span>
+        </div>
+        ${activeListHtml}
+      </div>
+      ${fixedListHtml}
+    </div>
+  `;
+
   updateAttentionSimulationPreview();
   refreshLucideIcons();
 }
@@ -2045,7 +2181,8 @@ function applyRetakeSimulation() {
   showToast(label, "success");
 }
 function buildCommandInstruction(targetCpa, nextSks, cum) {
-  if (!hasCourseData()) return "Belum ada data, coba simulasi dari sini";
+  if (!cum.hasData && cum.sks <= 0)
+    return "Belum ada data, coba simulasi dari sini";
   const totalAfter = cum.sks + nextSks;
   const neededTotalPoints = targetCpa * totalAfter;
   const neededNextPoints = neededTotalPoints - cum.points;
@@ -2091,7 +2228,7 @@ function recalculateTargetSimulator(options = {}) {
   }
 
   const ov = getAcademicOverview();
-  const cum = ov.hasData
+  const baseCum = ov.hasData
     ? {
         hasData: true,
         sks: ov.sksLulus,
@@ -2099,6 +2236,15 @@ function recalculateTargetSimulator(options = {}) {
         gpa: ov.ipkLulus,
       }
     : getCumulativeSummary();
+  const cum = baseCum.hasData
+    ? baseCum
+    : {
+        hasData: false,
+        sks: 0,
+        points: 0,
+        gpa: 0,
+      };
+
   const reqIpsEl = document.getElementById("requiredIpsValue");
   const projCpaEl = document.getElementById("projectedCpaValue");
   const projHintEl = document.getElementById("projectedCpaHint");
@@ -2107,18 +2253,28 @@ function recalculateTargetSimulator(options = {}) {
   const guideContainer = document.getElementById(
     "impossibleTargetGuideContainer",
   );
-  if (!cum.hasData) {
+
+  if (!cum.hasData && !simProj.hasSimCourses) {
     if (reqIpsEl) reqIpsEl.textContent = "-";
     if (projCpaEl) projCpaEl.textContent = "-";
     if (projHintEl) projHintEl.textContent = "";
-    if (statusBadge) statusBadge.textContent = "Data Kosong";
+    if (statusBadge) {
+      statusBadge.className =
+        "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-extrabold";
+      statusBadge.textContent = "Data Kosong";
+    }
     if (recText)
       recText.textContent = "Belum ada data, coba simulasi dari sini";
     if (guideContainer) guideContainer.innerHTML = "";
     if (!options.skipSimRender) renderSimSem7();
     return;
   }
+
   const newTotalSks = cum.sks + nextSks;
+  const targetSks = Math.max(
+    1,
+    Number(ov.targetSks || appState.student?.target_sks || 144),
+  );
   const reqIps = (targetCpa * newTotalSks - cum.points) / nextSks;
   const projCpa = (cum.points + projIps * nextSks) / newTotalSks;
   const maxPossibleCpaWithPerfectIps =
@@ -2126,15 +2282,21 @@ function recalculateTargetSimulator(options = {}) {
   const lowCourses = ov.hasData
     ? ov.activeAttentionCourses
     : getAttentionCourses();
+
   if (projCpaEl)
     projCpaEl.textContent = appState.hideGpa ? "•••" : projCpa.toFixed(2);
   if (projHintEl) {
-    const currentGpaFormatted = formatGpaValue(cum.gpa, cum.hasData);
-    const simSuffix = simProj.hasSimCourses
-      ? ` (mengikuti ${simProj.simCount} MK simulasi: ${nextSks} SKS, rata-rata prediksi ${projIps.toFixed(2)})`
-      : "";
-    projHintEl.textContent = `Kenapa cuma ${appState.hideGpa ? "•••" : projCpa.toFixed(2)}? Karena IPK lama kamu ${currentGpaFormatted} dengan ${cum.sks} SKS masih narik ke bawah${simSuffix}.`;
+    if (!cum.hasData) {
+      projHintEl.textContent = `Dihitung dari ${simProj.simCount} MK simulasi (${nextSks} SKS, rata-rata prediksi ${projIps.toFixed(2)}) karena transkrip asli masih 0 SKS.`;
+    } else {
+      const currentGpaFormatted = formatGpaValue(cum.gpa, cum.hasData);
+      const simSuffix = simProj.hasSimCourses
+        ? ` (mengikuti ${simProj.simCount} MK simulasi: ${nextSks} SKS, rata-rata prediksi ${projIps.toFixed(2)})`
+        : "";
+      projHintEl.textContent = `Kenapa cuma ${appState.hideGpa ? "•••" : projCpa.toFixed(2)}? Karena IPK lama kamu ${currentGpaFormatted} dengan ${cum.sks} SKS masih narik ke bawah${simSuffix}.`;
+    }
   }
+
   const isImpossible = reqIps > 4.0;
   if (reqIpsEl) {
     if (appState.hideGpa) reqIpsEl.textContent = "•••";
@@ -2174,6 +2336,49 @@ function recalculateTargetSimulator(options = {}) {
       refreshLucideIcons();
     }
   }
+
+  const topProjIpkEl = document.getElementById("topProjIpkValue");
+  const topProjSimPtsEl = document.getElementById("topProjSimPointsMeta");
+  const topProjSksEl = document.getElementById("topProjSksValue");
+  const topProjBaseSksEl = document.getElementById("topProjBaseSksMeta");
+  const topProjRemEl = document.getElementById("topProjRemValue");
+  const topProjTargetSksEl = document.getElementById("topProjTargetSksMeta");
+  const targetBaseInfoEl = document.getElementById("targetBaseInfoLabel");
+
+  const activeProjIpk = simProj.hasSimCourses ? simProj.projectedIpk : projCpa;
+  const activeSimPoints = simProj.hasSimCourses
+    ? simProj.simPoints
+    : projIps * nextSks;
+  const activeSimSks = simProj.hasSimCourses ? simProj.simSks : nextSks;
+  const activeProjSksLulus = simProj.hasSimCourses
+    ? simProj.projectedSksLulus
+    : newTotalSks;
+  const activeProjRem = Math.max(0, targetSks - activeProjSksLulus);
+
+  if (targetBaseInfoEl) {
+    targetBaseInfoEl.textContent = `Asli: ${appState.hideGpa ? "•••" : cum.gpa.toFixed(2)} (${cum.sks} SKS)`;
+  }
+  if (topProjIpkEl) {
+    topProjIpkEl.textContent = appState.hideGpa
+      ? "•••"
+      : activeProjIpk.toFixed(2);
+  }
+  if (topProjSimPtsEl) {
+    topProjSimPtsEl.textContent = `Poin Simulasi: ${activeSimPoints.toFixed(1)} (${activeSimSks} SKS)`;
+  }
+  if (topProjSksEl) {
+    topProjSksEl.textContent = `${activeProjSksLulus} / ${targetSks} SKS`;
+  }
+  if (topProjBaseSksEl) {
+    topProjBaseSksEl.textContent = `Transkrip asli: ${cum.sks} SKS`;
+  }
+  if (topProjRemEl) {
+    topProjRemEl.textContent = `${activeProjRem} SKS lagi`;
+  }
+  if (topProjTargetSksEl) {
+    topProjTargetSksEl.textContent = `Target lulus: ${targetSks} SKS`;
+  }
+
   if (!options.skipSimRender) renderSimSem7();
 }
 function renderTranscriptView() {
