@@ -1,15 +1,23 @@
 <section id="page-target" class="space-y-4">
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
     <!-- Panel Kontrol Input -->
     <div
       class="lg:col-span-5 bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-4"
     >
       <div class="space-y-1">
-        <span
-          class="text-[11px] font-extrabold uppercase tracking-wide text-emeraldDark"
-        >
-          Simulator Target IPK
-        </span>
+        <div class="flex items-center justify-between gap-2">
+          <span
+            class="text-[11px] font-extrabold uppercase tracking-wide text-emeraldDark"
+          >
+            Simulator Target IPK
+          </span>
+          <span
+            id="simLinkedBadge"
+            class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 text-[10px] font-extrabold"
+          >
+            Ikut Simulasi MK
+          </span>
+        </div>
         <h2 class="text-base font-extrabold text-slate-900">
           Rencanakan Target Semester Depan
         </h2>
@@ -64,7 +72,7 @@
         <input
           id="nextSemSksInput"
           type="range"
-          min="6"
+          min="1"
           max="24"
           step="1"
           value="20"
@@ -74,9 +82,9 @@
         <div
           class="flex justify-between text-[10px] text-slate-400 tabular-nums"
         >
-          <span>6 SKS</span>
-          <span>15 SKS</span>
-          <span>20 SKS</span>
+          <span>1 SKS</span>
+          <span>12 SKS</span>
+          <span>18 SKS</span>
           <span>24 SKS</span>
         </div>
       </div>
@@ -95,7 +103,7 @@
         <input
           id="projectedIpsInput"
           type="range"
-          min="1.50"
+          min="0.00"
           max="4.00"
           step="0.05"
           value="3.60"
@@ -105,15 +113,15 @@
         <div
           class="flex justify-between text-[10px] text-slate-400 tabular-nums"
         >
-          <span>1.50</span>
-          <span>2.75</span>
-          <span>3.60</span>
+          <span>0.00</span>
+          <span>2.00</span>
+          <span>3.50</span>
           <span>4.00</span>
         </div>
       </div>
     </div>
 
-    <!-- Panel Hasil & Jalan Keluar -->
+    <!-- Panel Hasil & Simulasi Mata Kuliah -->
     <div class="lg:col-span-7 space-y-4">
       <div
         class="bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-4"
@@ -181,7 +189,7 @@
         <div id="impossibleTargetGuideContainer"></div>
       </div>
 
-      <!-- Slot Simulasi Sem 7 (terpisah dari Transkrip asli) -->
+      <!-- Slot Simulasi MK & Prediksi Nilai (terpisah dari Transkrip asli) -->
       <div id="simSem7Container"></div>
     </div>
   </div>

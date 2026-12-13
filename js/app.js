@@ -295,7 +295,12 @@ function getAcademicOverview() {
 function getDefaultSimSemester() {
   const active = Number(appState.activeSemester || 0);
   if (active > 0) return active;
-  return Math.max(7, Number(getLatestTranscriptSemester(appState.courses, appState.student) || 7));
+  return Math.max(
+    7,
+    Number(
+      getLatestTranscriptSemester(appState.courses, appState.student) || 7,
+    ),
+  );
 }
 
 function normalizeSimSemester(semValue) {
@@ -318,7 +323,9 @@ function normalizeSimCourseItem(c, idx = 0) {
 
 function loadSimCoursesFromStorage() {
   try {
-    const raw = JSON.parse(localStorage.getItem(SIM_COURSES_STORAGE_KEY) || "[]");
+    const raw = JSON.parse(
+      localStorage.getItem(SIM_COURSES_STORAGE_KEY) || "[]",
+    );
     if (!Array.isArray(raw)) return [];
     return raw
       .map((c, idx) => normalizeSimCourseItem(c, idx))
@@ -342,10 +349,36 @@ function ensureSimCoursesState() {
       .map((c, idx) => normalizeSimCourseItem(c, idx))
       .filter((c) => c.name.length > 0);
   }
-  if (typeof appState.editingSimCourseId !== "number" && appState.editingSimCourseId !== null) {
+  if (
+    typeof appState.editingSimCourseId !== "number" &&
+    appState.editingSimCourseId !== null
+  ) {
     appState.editingSimCourseId = null;
   }
   return appState.simCourses;
+}
+
+// Sinkronkan slider Simulator Target saat daftar MK simulasi berubah
+function syncTargetSimulatorFromSimCourses() {
+  const nextSksInput = document.getElementById("nextSemSksInput");
+  const projIpsInput = document.getElementById("projectedIpsInput");
+  if (!nextSksInput && !projIpsInput) return;
+
+  const proj = getSimSem7Projection();
+  if (proj.hasSimCourses && proj.simSks > 0) {
+    const clampedSks = Math.max(1, Math.min(24, Math.round(proj.simSks)));
+    const clampedIps = Math.max(
+      0,
+      Math.min(4, Number(proj.avgPredictedIps.toFixed(2))),
+    );
+    if (nextSksInput) nextSksInput.value = String(clampedSks);
+    if (projIpsInput) projIpsInput.value = clampedIps.toFixed(2);
+  } else {
+    if (nextSksInput) nextSksInput.value = "20";
+    if (projIpsInput) projIpsInput.value = "3.60";
+  }
+
+  recalculateTargetSimulator({ skipSimRender: true });
 }
 
 function addSimCourse(name, sks, predictedGrade = "B+", semester = null) {
@@ -353,7 +386,9 @@ function addSimCourse(name, sks, predictedGrade = "B+", semester = null) {
   const cleanSks = Math.max(1, Math.min(24, Number(sks || 3)));
   const cleanGrade = normalizeClientGrade(predictedGrade || "B+");
   const cleanSem = normalizeSimSemester(
-    semester ?? document.getElementById("simCourseSemInput")?.value ?? getDefaultSimSemester(),
+    semester ??
+      document.getElementById("simCourseSemInput")?.value ??
+      getDefaultSimSemester(),
   );
 
   if (!cleanName) {
@@ -371,6 +406,7 @@ function addSimCourse(name, sks, predictedGrade = "B+", semester = null) {
   });
   saveSimCoursesToStorage(list);
   renderSimSem7();
+  syncTargetSimulatorFromSimCourses();
 }
 
 function startEditSimCourse(simId) {
@@ -419,6 +455,7 @@ function updateSimCourse(simId, patch = {}) {
   appState.editingSimCourseId = null;
   saveSimCoursesToStorage(list);
   renderSimSem7();
+  syncTargetSimulatorFromSimCourses();
   showToast("Item simulasi diperbarui.", "success");
 }
 
@@ -446,6 +483,7 @@ function removeSimCourse(simId) {
   appState.simCourses = list;
   saveSimCoursesToStorage(list);
   renderSimSem7();
+  syncTargetSimulatorFromSimCourses();
 }
 
 function clearSimCourses() {
@@ -453,6 +491,7 @@ function clearSimCourses() {
   appState.editingSimCourseId = null;
   saveSimCoursesToStorage([]);
   renderSimSem7();
+  syncTargetSimulatorFromSimCourses();
 }
 
 function getSimSem7Projection() {
@@ -589,17 +628,18 @@ function renderSimSem7PanelHtml() {
 
   const rowsHtml =
     simList.length === 0
-      ? `<div class="rounded-2xl bg-amber-100/50 border border-amber-200/80 p-3.5 text-center space-y-1">
+      ? `<div class="rounded-2xl bg-amber-100/50 border border-amber-200/80 p-4 text-center space-y-1">
            <p class="text-xs font-extrabold text-amber-950">Belum ada MK simulasi</p>
-           <p class="text-[11px] text-amber-900/80">Pilih atau ketik semester berapa pun (misal Sem 2, 3, 5, atau 7), isi nama MK, SKS, dan prediksi nilai. Tidak akan masuk ke Transkrip asli.</p>
+           <p class="text-[11px] text-amber-900/80 leading-relaxed">Pilih atau ketik semester berapa pun (misal Sem 2, 3, 5, atau 7), isi nama MK, SKS, dan prediksi nilai. Tidak akan masuk ke Transkrip asli.</p>
          </div>`
-      : `<div class="space-y-2">
+      : `<div class="space-y-3">
            ${simList
              .map((c) => {
-               const isEditing = Number(appState.editingSimCourseId) === Number(c.id);
+               const isEditing =
+                 Number(appState.editingSimCourseId) === Number(c.id);
                if (isEditing) {
                  return `
-                   <div class="rounded-2xl bg-white border-2 border-amber-400 p-3 space-y-2.5">
+                   <div class="rounded-2xl bg-white border-2 border-amber-400 p-3.5 space-y-3">
                      <div class="flex items-center justify-between gap-2">
                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-900">Edit MK Simulasi</span>
                        <div class="flex items-center gap-1.5">
@@ -616,46 +656,46 @@ function renderSimSem7PanelHtml() {
                        </div>
                      </div>
 
-                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                        <div class="sm:col-span-2">
-                         <label for="editSimSem_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-0.5">Semester</label>
+                         <label for="editSimSem_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-1">Semester</label>
                          <input
                            id="editSimSem_${c.id}"
                            type="number"
                            min="1"
                            max="14"
                            value="${Number(c.semester || 1)}"
-                           class="w-full px-2.5 py-1.5 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-extrabold text-slate-900 tabular-nums"
+                           class="w-full px-2.5 py-2 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-extrabold text-slate-900 tabular-nums"
                          />
                        </div>
 
                        <div class="sm:col-span-5">
-                         <label for="editSimName_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-0.5">Nama Mata Kuliah</label>
+                         <label for="editSimName_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-1">Nama Mata Kuliah</label>
                          <input
                            id="editSimName_${c.id}"
                            type="text"
                            value="${escapeHtml(c.name)}"
-                           class="w-full px-2.5 py-1.5 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-semibold text-slate-900"
+                           class="w-full px-2.5 py-2 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-semibold text-slate-900"
                          />
                        </div>
 
                        <div class="sm:col-span-2">
-                         <label for="editSimSks_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-0.5">SKS</label>
+                         <label for="editSimSks_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-1">SKS</label>
                          <input
                            id="editSimSks_${c.id}"
                            type="number"
                            min="1"
                            max="24"
                            value="${Number(c.sks || 3)}"
-                           class="w-full px-2.5 py-1.5 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-bold text-slate-900 tabular-nums"
+                           class="w-full px-2.5 py-2 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-bold text-slate-900 tabular-nums"
                          />
                        </div>
 
                        <div class="sm:col-span-3">
-                         <label for="editSimGrade_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-0.5">Prediksi Nilai</label>
+                         <label for="editSimGrade_${c.id}" class="block text-[10px] font-bold text-slate-600 mb-1">Prediksi Nilai</label>
                          <select
                            id="editSimGrade_${c.id}"
-                           class="w-full px-2.5 py-1.5 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-extrabold text-slate-900"
+                           class="w-full px-2.5 py-2 rounded-xl bg-amber-50/40 border border-amber-300 text-xs font-extrabold text-slate-900"
                          >
                            ${gradeChoices
                              .map(
@@ -673,21 +713,21 @@ function renderSimSem7PanelHtml() {
                const pt = getGradePoint(c.predictedGrade);
                const linePts = (pt * Number(c.sks || 0)).toFixed(1);
                return `
-                 <div class="rounded-2xl bg-white/95 border border-amber-200 px-3.5 py-2.5 flex items-center justify-between gap-3">
-                   <div class="min-w-0">
+                 <div class="rounded-2xl bg-white/95 border border-amber-200 px-4 py-3 flex items-center justify-between gap-3">
+                   <div class="min-w-0 space-y-1">
                      <div class="flex flex-wrap items-center gap-1.5">
                        <span class="px-2 py-0.5 rounded-lg bg-amber-900 text-amber-50 text-[10px] font-extrabold tabular-nums">Sem ${Number(c.semester || 1)}</span>
                        <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-950 text-[10px] font-extrabold tabular-nums">Prediksi ${escapeHtml(c.predictedGrade)}</span>
                        <span class="text-[11px] font-bold text-slate-600 tabular-nums">${Number(c.sks || 0)} SKS · ${linePts} poin</span>
                      </div>
-                     <p class="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">${escapeHtml(c.name)}</p>
+                     <p class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words">${escapeHtml(c.name)}</p>
                    </div>
-                   <div class="flex items-center gap-1 shrink-0">
+                   <div class="flex items-center gap-1.5 shrink-0">
                      <button
                        type="button"
                        onclick="startEditSimCourse(${c.id})"
                        title="Edit semester, MK, SKS, atau prediksi nilai"
-                       class="flutter-tap px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                       class="flutter-tap px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
                      >
                        <i data-lucide="pencil" class="w-3 h-3"></i>
                        <span>Edit</span>
@@ -696,7 +736,7 @@ function renderSimSem7PanelHtml() {
                        type="button"
                        onclick="removeSimCourse(${c.id})"
                        title="Hapus MK simulasi"
-                       class="flutter-tap p-1.5 rounded-lg hover:bg-rose-50 text-slate-500 hover:text-rose-600 cursor-pointer"
+                       class="flutter-tap p-1.5 rounded-xl hover:bg-rose-50 text-slate-500 hover:text-rose-600 cursor-pointer"
                      >
                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                      </button>
@@ -759,7 +799,7 @@ function renderSimSem7PanelHtml() {
             min="1"
             max="14"
             value="${defaultSem}"
-            class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
           />
         </div>
 
@@ -770,7 +810,7 @@ function renderSimSem7PanelHtml() {
           <input
             id="simCourseNameInput"
             type="text"
-            placeholder="Contoh: Pemrograman Web / Skripsi"
+            placeholder="Contoh: Pemrograman Web"
             class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
           />
         </div>
@@ -785,17 +825,17 @@ function renderSimSem7PanelHtml() {
             min="1"
             max="24"
             value="3"
-            class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-xs font-bold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-amber-500/40"
           />
         </div>
 
         <div class="sm:col-span-2">
           <label for="simCourseGradeInput" class="block text-[11px] font-bold text-amber-950 mb-1">
-            Prediksi Nilai
+            Prediksi
           </label>
           <select
             id="simCourseGradeInput"
-            class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+            class="w-full px-2 py-2 rounded-xl bg-white border border-amber-200 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
           >
             ${gradeChoices
               .map(
@@ -1010,8 +1050,7 @@ async function handleImportWorkspaceFile(event) {
     const parsed = JSON.parse(rawText);
 
     const hasCoursesArray = Array.isArray(parsed?.courses);
-    const hasStudentObj =
-      parsed?.student && typeof parsed.student === "object";
+    const hasStudentObj = parsed?.student && typeof parsed.student === "object";
     if (!hasCoursesArray && !hasStudentObj) {
       throw new Error("Format file backup tidak dikenali.");
     }
@@ -1683,9 +1722,7 @@ function renderIpkGrowthChart(sems = [], ov = null) {
   });
 
   const linePath = coords
-    .map(
-      (p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`,
-    )
+    .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
     .join(" ");
 
   const areaPath =
@@ -1720,11 +1757,7 @@ function renderIpkGrowthChart(sems = [], ov = null) {
       const isActive = Number(p.sem) === Number(appState.activeSemester);
       const isLowest = Number(p.sem) === Number(lowestPt.sem);
       const labelStr = appState.hideGpa ? "•••" : p.ipk.toFixed(2);
-      const dotFill = isActive
-        ? "#134E2E"
-        : isLowest
-          ? "#D97706"
-          : "#2E7D52";
+      const dotFill = isActive ? "#134E2E" : isLowest ? "#D97706" : "#2E7D52";
       return `
         <g class="cursor-pointer" onclick="selectActiveSemester(${p.sem})">
           <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isActive ? 5.5 : 4}" fill="${dotFill}" stroke="#FFFFFF" stroke-width="2" />
@@ -2037,7 +2070,7 @@ function applySuggestedTargetGpa(newTarget) {
   input.value = clamped.toFixed(2);
   recalculateTargetSimulator();
 }
-function recalculateTargetSimulator() {
+function recalculateTargetSimulator(options = {}) {
   const targetInput = document.getElementById("targetCpaInput");
   const nextSksInput = document.getElementById("nextSemSksInput");
   const projIpsInput = document.getElementById("projectedIpsInput");
@@ -2047,9 +2080,16 @@ function recalculateTargetSimulator() {
   const targetCpaDisplay = document.getElementById("targetCpaDisplay");
   const nextSemSksDisplay = document.getElementById("nextSemSksDisplay");
   const projectedIpsDisplay = document.getElementById("projectedIpsDisplay");
+  const simLinkedBadge = document.getElementById("simLinkedBadge");
+  const simProj = getSimSem7Projection();
+
   if (targetCpaDisplay) targetCpaDisplay.textContent = targetCpa.toFixed(2);
   if (nextSemSksDisplay) nextSemSksDisplay.textContent = `${nextSks} SKS`;
   if (projectedIpsDisplay) projectedIpsDisplay.textContent = projIps.toFixed(2);
+  if (simLinkedBadge) {
+    simLinkedBadge.classList.toggle("hidden", !simProj.hasSimCourses);
+  }
+
   const ov = getAcademicOverview();
   const cum = ov.hasData
     ? {
@@ -2075,7 +2115,7 @@ function recalculateTargetSimulator() {
     if (recText)
       recText.textContent = "Belum ada data, coba simulasi dari sini";
     if (guideContainer) guideContainer.innerHTML = "";
-    renderSimSem7();
+    if (!options.skipSimRender) renderSimSem7();
     return;
   }
   const newTotalSks = cum.sks + nextSks;
@@ -2090,7 +2130,10 @@ function recalculateTargetSimulator() {
     projCpaEl.textContent = appState.hideGpa ? "•••" : projCpa.toFixed(2);
   if (projHintEl) {
     const currentGpaFormatted = formatGpaValue(cum.gpa, cum.hasData);
-    projHintEl.textContent = `Kenapa cuma ${appState.hideGpa ? "•••" : projCpa.toFixed(2)}? Karena IPK lama kamu ${currentGpaFormatted} dengan ${cum.sks} SKS masih narik ke bawah. Wajar.`;
+    const simSuffix = simProj.hasSimCourses
+      ? ` (mengikuti ${simProj.simCount} MK simulasi: ${nextSks} SKS, rata-rata prediksi ${projIps.toFixed(2)})`
+      : "";
+    projHintEl.textContent = `Kenapa cuma ${appState.hideGpa ? "•••" : projCpa.toFixed(2)}? Karena IPK lama kamu ${currentGpaFormatted} dengan ${cum.sks} SKS masih narik ke bawah${simSuffix}.`;
   }
   const isImpossible = reqIps > 4.0;
   if (reqIpsEl) {
@@ -2131,7 +2174,7 @@ function recalculateTargetSimulator() {
       refreshLucideIcons();
     }
   }
-  renderSimSem7();
+  if (!options.skipSimRender) renderSimSem7();
 }
 function renderTranscriptView() {
   const semFilter = document.getElementById("transcriptSemesterFilter");
@@ -2233,8 +2276,11 @@ async function renderCurrentView() {
   await loadViewTemplate(appState.activePage);
   if (appState.activePage === "home") renderHomeView();
   else if (appState.activePage === "attention") renderAttentionView();
-  else if (appState.activePage === "target") recalculateTargetSimulator();
-  else if (appState.activePage === "transcript") renderTranscriptView();
+  else if (appState.activePage === "target") {
+    renderSimSem7();
+    syncTargetSimulatorFromSimCourses();
+    recalculateTargetSimulator();
+  } else if (appState.activePage === "transcript") renderTranscriptView();
 }
 async function switchPage(pageName) {
   if (!VIEW_TEMPLATES[pageName]) return;
@@ -2447,6 +2493,7 @@ function bindGlobalActions() {
   window.removeSimCourse = removeSimCourse;
   window.clearSimCourses = clearSimCourses;
   window.getSimSem7Projection = getSimSem7Projection;
+  window.syncTargetSimulatorFromSimCourses = syncTargetSimulatorFromSimCourses;
   window.handleSimSem7FormSubmit = handleSimSem7FormSubmit;
   window.syncSimPromoteButtonState = syncSimPromoteButtonState;
   window.promoteSimCoursesToTranscript = promoteSimCoursesToTranscript;
