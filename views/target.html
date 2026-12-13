@@ -1,6 +1,6 @@
 <section id="page-target" class="space-y-4">
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-    <!-- Panel Kontrol Input -->
+    <!-- Panel Kontrol Input + Ringkasan Cepat Kiri -->
     <div
       class="lg:col-span-5 bg-white rounded-3xl border border-emerald-950/10 p-4 sm:p-5 space-y-4"
     >
@@ -25,6 +25,43 @@
           Atur target IPK, beban SKS berikutnya, dan asumsi IPS untuk melihat
           langkah paling realistis.
         </p>
+      </div>
+
+      <!-- Preset Cepat Target IPK -->
+      <div class="space-y-1.5">
+        <span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+          Preset Target Cepat
+        </span>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button
+            type="button"
+            onclick="applySuggestedTargetGpa(3.00)"
+            class="flutter-tap py-1.5 px-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-slate-800 border border-emerald-950/10 text-xs font-extrabold tabular-nums cursor-pointer"
+          >
+            3.00
+          </button>
+          <button
+            type="button"
+            onclick="applySuggestedTargetGpa(3.25)"
+            class="flutter-tap py-1.5 px-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-slate-800 border border-emerald-950/10 text-xs font-extrabold tabular-nums cursor-pointer"
+          >
+            3.25
+          </button>
+          <button
+            type="button"
+            onclick="applySuggestedTargetGpa(3.50)"
+            class="flutter-tap py-1.5 px-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-slate-800 border border-emerald-950/10 text-xs font-extrabold tabular-nums cursor-pointer"
+          >
+            3.50
+          </button>
+          <button
+            type="button"
+            onclick="applySuggestedTargetGpa(3.75)"
+            class="flutter-tap py-1.5 px-2 rounded-xl bg-sageCanvas hover:bg-sageSoft text-slate-800 border border-emerald-950/10 text-xs font-extrabold tabular-nums cursor-pointer"
+          >
+            3.75
+          </button>
+        </div>
       </div>
 
       <div class="space-y-1.5">
@@ -117,6 +154,51 @@
           <span>2.00</span>
           <span>3.50</span>
           <span>4.00</span>
+        </div>
+      </div>
+
+      <!-- Ringkasan Posisi SKS agar Kolom Kiri Terisi Rapi -->
+      <div class="pt-3 border-t border-slate-100 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            Posisi SKS &amp; Kelulusan
+          </span>
+          <span
+            id="targetSksRatioBadge"
+            class="text-[11px] font-extrabold text-emeraldDark tabular-nums"
+          >
+            0 / 144 SKS
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-2xl bg-sageCanvas border border-emerald-950/10 p-2.5">
+            <p class="text-[10px] font-bold text-slate-500">SKS Lulus</p>
+            <p
+              id="targetBaseSksValue"
+              class="text-xs font-extrabold text-slate-900 tabular-nums mt-0.5"
+            >
+              -
+            </p>
+          </div>
+          <div class="rounded-2xl bg-sageCanvas border border-emerald-950/10 p-2.5">
+            <p class="text-[10px] font-bold text-slate-500">Total +Rencana</p>
+            <p
+              id="targetCombinedSksValue"
+              class="text-xs font-extrabold text-emeraldDark tabular-nums mt-0.5"
+            >
+              -
+            </p>
+          </div>
+          <div class="rounded-2xl bg-sageCanvas border border-emerald-950/10 p-2.5">
+            <p class="text-[10px] font-bold text-slate-500">Sisa SKS</p>
+            <p
+              id="targetRemainingSksValue"
+              class="text-xs font-extrabold text-slate-900 tabular-nums mt-0.5"
+            >
+              -
+            </p>
+          </div>
         </div>
       </div>
     </div>
