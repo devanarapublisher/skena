@@ -99,7 +99,6 @@ function getPendingRetakePrompts(attentionCourses = [], allCourses = []) {
   const confirmations = appState.retakeConfirmations || {};
   const prompts = [];
   (attentionCourses || []).forEach((course) => {
-    // Exact match gak perlu ditanya, udah otomatis
     const hasExact = findRetakeCandidates(course, allCourses).some((c) =>
       isExactCourseMatch(course, c),
     );
@@ -219,9 +218,6 @@ function getAcademicOverview() {
     const point = getGradePoint(grade);
     const replacement = resolveReplacementForCourse(c, courses);
 
-    // FIX: Buat SKS Tempuh NET 118 ala SIAKAD
-    // Dianggap ngulang beneran HANYA kalau kode SAMA DAN nama SAMA
-    // Kalau cuma kode sama tapi nama beda (Basis Data vs Sistem Basis Data), itu dianggap MK beda
     const isSameCode =
       String(c.code || "")
         .trim()
@@ -313,14 +309,12 @@ function applyWorkspacePayload(data) {
       ? data.reflections
       : {};
 
-  // Ikuti semester terakhir dari transkrip yang masuk
   appState.activeSemester = getLatestTranscriptSemester(
     appState.courses,
     appState.student,
   );
 
   appState.retakeDrafts = {};
-  // Load konfirmasi dari localStorage dulu, baru gabung dengan yang ada
   let savedConfirmations = {};
   try {
     savedConfirmations = JSON.parse(
@@ -450,7 +444,7 @@ function recalculateHomeSem7Simulation() {
     : projectedIpkLulus.toFixed(2);
 }
 
-// Gaya Tren IPS per Semester: Bar Card + Ringkasan Status ala KIP-K
+// Gaya Tren IPS per Semester: Bar Card + Ringkasan Status ala KIP-K (Label IPS eksplisit)
 function renderSemesterTrendBarCard(sems = [], ov = null) {
   const targetLine = Math.max(
     2.0,
@@ -478,12 +472,12 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
       kipStatusLabel = "Perlu Perhatian";
       kipStatusBadgeClass = "bg-amber-100 text-amber-900";
       kipStatusNote = hasFail
-        ? `Terdapat ${ov.sksGagal} SKS nilai E. Evaluasi KRS dan rencana pengulangan mata kuliah.`
-        : `IPK lulus (${appState.hideGpa ? "•••" : currentIpk.toFixed(2)}) masih di bawah batas target ${targetLine.toFixed(2)}.`;
+        ? `IPK Lulus saat ini ${appState.hideGpa ? "•••" : currentIpk.toFixed(2)}, namun masih ada ${ov.sksGagal} SKS nilai E yang belum diulang.`
+        : `IPK Lulus (${appState.hideGpa ? "•••" : currentIpk.toFixed(2)}) masih di bawah batas target ${targetLine.toFixed(2)}.`;
     } else {
       kipStatusLabel = "Memenuhi Ambang Target";
       kipStatusBadgeClass = "bg-sageSoft text-emeraldDark";
-      kipStatusNote = `Performa akademik memenuhi ambang batas target (${targetLine.toFixed(2)}) dan siap dipertahankan.`;
+      kipStatusNote = `IPK Lulus (${appState.hideGpa ? "•••" : currentIpk.toFixed(2)}) memenuhi ambang batas target (${targetLine.toFixed(2)}) dan siap dipertahankan.`;
     }
   }
 
@@ -530,11 +524,11 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
         }
       }
 
-      const gpaText = info.hasData
+      const ipsText = info.hasData
         ? appState.hideGpa
-          ? "•••"
-          : formatGpaValue(info.gpa, true)
-        : "-";
+          ? "IPS •••"
+          : `IPS ${formatGpaValue(info.gpa, true)}`
+        : "IPS -";
 
       return `
         <button
@@ -563,7 +557,7 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
               <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${semBadgeClass}">${semBadgeText}</span>
               <span class="text-xs sm:text-sm font-extrabold tabular-nums ${
                 isSelected ? "text-emeraldDark" : "text-slate-900"
-              }">${gpaText}</span>
+              }">${ipsText}</span>
             </div>
           </div>
 
@@ -591,7 +585,9 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
             <span class="text-[10px] font-extrabold uppercase tracking-wider text-emeraldDark">Status Evaluasi KIP-K &amp; Target</span>
             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${kipStatusBadgeClass}">${kipStatusLabel}</span>
           </div>
-          <span class="text-[11px] font-extrabold text-emeraldDark tabular-nums">Batas Target: ${targetLine.toFixed(2)} / 4.00</span>
+          <span class="text-[11px] font-extrabold text-emeraldDark tabular-nums">
+            IPK Lulus: ${ov?.hasData ? (appState.hideGpa ? "•••" : ov.ipkLulus.toFixed(2)) : "-"} / Target ${targetLine.toFixed(2)}
+          </span>
         </div>
 
         <p class="text-xs text-slate-600 leading-relaxed">${kipStatusNote}</p>
@@ -617,7 +613,7 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10px] font-bold text-slate-500">
-        <span>Klik kartu semester untuk menyorot IPS aktif</span>
+        <span>Angka per kartu = IPS (Indeks Prestasi Semester)</span>
         <div class="flex items-center gap-3">
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emeraldLeaf"></span>≥ Target</span>
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>&lt; Target</span>
@@ -628,10 +624,12 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
   `;
 }
 
-// Donut Chart untuk Distribusi Huruf Mutu
+// Donut Chart untuk Distribusi Huruf Mutu (dengan rincian Lulus vs E)
 function renderGradeDonutChart(counts = {}, totalCourses = 0) {
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
+  const failedCount = Number(counts["E"] || 0);
+  const passedCount = Math.max(0, totalCourses - failedCount);
 
   if (!hasCourseData() || totalCourses <= 0) {
     const emptyRows = GRADE_ORDER.map(
@@ -654,8 +652,8 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
               <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span class="text-base font-extrabold text-slate-400 tabular-nums">0</span>
-              <span class="text-[10px] font-bold text-slate-400">MK</span>
+              <span class="text-base font-extrabold text-slate-400 tabular-nums">0 MK</span>
+              <span class="text-[9px] font-bold text-slate-400">Belum ada data</span>
             </div>
           </div>
         </div>
@@ -688,7 +686,7 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
         stroke-dashoffset="${dashOffset.toFixed(2)}"
         class="transition-all duration-300"
       >
-        <title>Nilai ${g}: ${cnt} MK (${Math.round(ratio * 100)}%)</title>
+        <title>Huruf ${g}: ${cnt} MK (${Math.round(ratio * 100)}%)</title>
       </circle>
     `;
   }).join("");
@@ -704,29 +702,34 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
           <span class="font-extrabold tabular-nums">${g}</span>
         </span>
         <span class="font-extrabold text-slate-900 tabular-nums shrink-0">
-          ${cnt} <span class="text-[10px] font-bold text-slate-500">(${pct}%)</span>
+          ${cnt} MK <span class="text-[10px] font-bold text-slate-500">(${pct}%)</span>
         </span>
       </div>
     `;
   }).join("");
 
   return `
-    <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
-      <div class="sm:col-span-5 flex flex-col items-center justify-center py-1">
-        <div class="relative w-32 h-32 flex items-center justify-center">
-          <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
-            <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
-            ${segmentsHtml}
-          </svg>
-          <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-            <span class="text-lg font-extrabold text-slate-900 tabular-nums leading-none">${totalCourses}</span>
-            <span class="text-[10px] font-bold text-slate-500 mt-1">Total MK</span>
+    <div class="space-y-2">
+      <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
+        <div class="sm:col-span-5 flex flex-col items-center justify-center py-1">
+          <div class="relative w-32 h-32 flex items-center justify-center">
+            <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
+              <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
+              ${segmentsHtml}
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
+              <span class="text-base font-extrabold text-slate-900 tabular-nums leading-none">${totalCourses} MK</span>
+              <span class="text-[9px] font-extrabold text-emeraldDark mt-1 leading-tight">${passedCount} Lulus${failedCount > 0 ? ` · ${failedCount} E` : ""}</span>
+            </div>
           </div>
         </div>
+        <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
+          ${legendRows}
+        </div>
       </div>
-      <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
-        ${legendRows}
-      </div>
+      <p class="text-[10px] font-semibold text-slate-500">
+        Total ${totalCourses} baris mata kuliah yang terinput di KHS (${passedCount} lulus${failedCount > 0 ? `, ${failedCount} nilai E` : ""}).
+      </p>
     </div>
   `;
 }
@@ -857,12 +860,14 @@ function renderIpkGrowthChart(sems = [], ov = null) {
     <div class="space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <span class="text-xs font-extrabold text-slate-800">Lintasan IPK Kumulatif</span>
+          <span class="text-xs font-extrabold text-slate-800">Pertumbuhan IPK Kumulatif</span>
           <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${growthBadgeClass}">
             ${appState.hideGpa ? "•••" : `${growthSign}${growthDiff.toFixed(2)} (S${firstPt.sem} → S${lastPt.sem})`}
           </span>
         </div>
-        <span class="text-[10px] font-extrabold text-emeraldDark tabular-nums">Target ${targetLine.toFixed(2)}</span>
+        <span class="px-2 py-0.5 rounded-md bg-sageSoft text-[10px] font-extrabold text-emeraldDark tabular-nums">
+          IPK S${lastPt.sem}: ${appState.hideGpa ? "•••" : lastPt.ipk.toFixed(2)}
+        </span>
       </div>
 
       <div class="rounded-2xl bg-sageCanvas/60 border border-emerald-950/10 p-2">
