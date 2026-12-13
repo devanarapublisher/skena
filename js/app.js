@@ -78,7 +78,7 @@ function findRetakeCandidates(course, allCourses = []) {
     });
 }
 
-// FIX 1: Exact match otomatis, mirip butuh konfirmasi
+// Exact match otomatis, mirip butuh konfirmasi
 function resolveReplacementForCourse(course, allCourses = []) {
   if (!isLowAttentionGrade(course.grade)) return null;
   const confirmations = appState.retakeConfirmations || {};
@@ -119,7 +119,7 @@ function getPendingRetakePrompts(attentionCourses = [], allCourses = []) {
   return prompts;
 }
 
-// FIX 2: Simpan ke localStorage biar gak hilang pas refresh
+// Simpan ke localStorage biar gak hilang pas refresh
 function answerRetakeConfirmation(pairKey, isRetake) {
   appState.retakeConfirmations = {
     ...(appState.retakeConfirmations || {}),
@@ -444,7 +444,17 @@ function recalculateHomeSem7Simulation() {
     : projectedIpkLulus.toFixed(2);
 }
 
-// Gaya Tren IPS per Semester: Bar Card + Ringkasan Status ala KIP-K (Label IPS eksplisit)
+// Mode Donut: "effective" (Nilai Efektif) atau "raw" (Nilai Mentah)
+function getGradeDonutMode() {
+  return appState.gradeDonutMode === "raw" ? "raw" : "effective";
+}
+
+function setGradeDonutMode(mode) {
+  appState.gradeDonutMode = mode === "raw" ? "raw" : "effective";
+  if (appState.activePage === "home") renderHomeView();
+}
+
+// Gaya Tren IPS per Semester: Bar Card + Ringkasan Status ala KIP-K
 function renderSemesterTrendBarCard(sems = [], ov = null) {
   const targetLine = Math.max(
     2.0,
@@ -624,12 +634,45 @@ function renderSemesterTrendBarCard(sems = [], ov = null) {
   `;
 }
 
-// Donut Chart untuk Distribusi Huruf Mutu (dengan rincian Lulus vs E)
-function renderGradeDonutChart(counts = {}, totalCourses = 0) {
+// Donut Chart untuk Distribusi Huruf Mutu (Nilai Efektif vs Nilai Mentah)
+function renderGradeDonutChart(
+  counts = {},
+  totalCourses = 0,
+  meta = { mode: "effective", fixedECount: 0, activeECount: 0 },
+) {
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
-  const failedCount = Number(counts["E"] || 0);
-  const passedCount = Math.max(0, totalCourses - failedCount);
+  const mode = meta.mode === "raw" ? "raw" : "effective";
+  const isEffective = mode === "effective";
+  const fixedECount = Number(meta.fixedECount || 0);
+  const activeECount = Number(counts["E"] || 0);
+  const passedCount = Math.max(0, totalCourses - activeECount);
+
+  const toggleHtml = `
+    <div class="flex items-center justify-between gap-2 pb-1">
+      <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Mode Perhitungan</span>
+      <div class="inline-flex rounded-xl bg-sageCanvas p-0.5 border border-emerald-950/10">
+        <button
+          type="button"
+          onclick="setGradeDonutMode('effective')"
+          class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer ${
+            isEffective
+              ? "bg-emeraldDark text-white shadow-xs"
+              : "text-slate-600 hover:text-emeraldDark"
+          }"
+        >Nilai Efektif</button>
+        <button
+          type="button"
+          onclick="setGradeDonutMode('raw')"
+          class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer ${
+            !isEffective
+              ? "bg-emeraldDark text-white shadow-xs"
+              : "text-slate-600 hover:text-emeraldDark"
+          }"
+        >Nilai Mentah</button>
+      </div>
+    </div>
+  `;
 
   if (!hasCourseData() || totalCourses <= 0) {
     const emptyRows = GRADE_ORDER.map(
@@ -645,20 +688,23 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
     ).join("");
 
     return `
-      <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
-        <div class="sm:col-span-5 flex flex-col items-center justify-center py-2">
-          <div class="relative w-32 h-32 flex items-center justify-center">
-            <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
-              <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span class="text-base font-extrabold text-slate-400 tabular-nums">0 MK</span>
-              <span class="text-[9px] font-bold text-slate-400">Belum ada data</span>
+      <div class="space-y-2.5">
+        ${toggleHtml}
+        <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
+          <div class="sm:col-span-5 flex flex-col items-center justify-center py-2">
+            <div class="relative w-32 h-32 flex items-center justify-center">
+              <svg viewBox="0 0 112 112" class="w-32 h-32 -rotate-90">
+                <circle cx="56" cy="56" r="${radius}" fill="none" stroke="#E5ECE7" stroke-width="14" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span class="text-base font-extrabold text-slate-400 tabular-nums">0 MK</span>
+                <span class="text-[9px] font-bold text-slate-400">Belum ada data</span>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
-          ${emptyRows}
+          <div class="sm:col-span-7 grid grid-cols-2 gap-x-4 gap-y-1">
+            ${emptyRows}
+          </div>
         </div>
       </div>
     `;
@@ -686,7 +732,7 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
         stroke-dashoffset="${dashOffset.toFixed(2)}"
         class="transition-all duration-300"
       >
-        <title>Huruf ${g}: ${cnt} MK (${Math.round(ratio * 100)}%)</title>
+        <title>Huruf ${g} (${isEffective ? "Efektif" : "Mentah"}): ${cnt} MK (${Math.round(ratio * 100)}%)</title>
       </circle>
     `;
   }).join("");
@@ -708,8 +754,15 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
     `;
   }).join("");
 
+  const noteHtml = isEffective
+    ? fixedECount > 0
+      ? `✅ <b>${fixedECount} MK E udah kamu perbaiki</b> jadi nilai baru. Jadi E aktif kamu tinggal <b>${activeECount} MK</b>, bukan ${fixedECount + activeECount} MK. Tenang, usahamu gak sia-sia.`
+      : `Mode <b>Nilai Efektif</b> menampilkan ${totalCourses} MK sesuai status perbaikan/pengulangan yang terdeteksi (${passedCount} non-E · ${activeECount} E aktif).`
+    : `Mode <b>Nilai Mentah</b> menampilkan seluruh ${totalCourses} baris catatan nilai persis seperti yang tercatat di transkrip (${activeECount} baris bernilai E).`;
+
   return `
-    <div class="space-y-2">
+    <div class="space-y-2.5">
+      ${toggleHtml}
       <div class="grid grid-cols-1 sm:grid-cols-12 items-center gap-4">
         <div class="sm:col-span-5 flex flex-col items-center justify-center py-1">
           <div class="relative w-32 h-32 flex items-center justify-center">
@@ -719,7 +772,7 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
               <span class="text-base font-extrabold text-slate-900 tabular-nums leading-none">${totalCourses} MK</span>
-              <span class="text-[9px] font-extrabold text-emeraldDark mt-1 leading-tight">${passedCount} Lulus${failedCount > 0 ? ` · ${failedCount} E` : ""}</span>
+              <span class="text-[9px] font-extrabold text-emeraldDark mt-1 leading-tight">${isEffective ? `${activeECount} E Aktif` : `${activeECount} E Mentah`}</span>
             </div>
           </div>
         </div>
@@ -727,14 +780,14 @@ function renderGradeDonutChart(counts = {}, totalCourses = 0) {
           ${legendRows}
         </div>
       </div>
-      <p class="text-[10px] font-semibold text-slate-500">
-        Total ${totalCourses} baris mata kuliah yang terinput di KHS (${passedCount} lulus${failedCount > 0 ? `, ${failedCount} nilai E` : ""}).
-      </p>
+      <div class="p-3 rounded-2xl bg-sageSoft/70 border border-emerald-900/10 text-xs text-slate-700 leading-relaxed">
+        ${noteHtml}
+      </div>
     </div>
   `;
 }
 
-// Grafik Pertumbuhan IPK Kumulatif per Semester
+// Grafik Pertumbuhan IPK Kumulatif per Semester (Narasi Comeback dari titik terendah)
 function renderIpkGrowthChart(sems = [], ov = null) {
   const targetLine = Math.max(
     2.0,
@@ -823,14 +876,14 @@ function renderIpkGrowthChart(sems = [], ov = null) {
   const targetY = scaleValue(targetLine);
   const firstPt = coords[0];
   const lastPt = coords[coords.length - 1];
-  const growthDiff = Number((lastPt.ipk - firstPt.ipk).toFixed(2));
-  const growthSign = growthDiff > 0 ? "+" : "";
-  const growthBadgeClass =
-    growthDiff > 0
-      ? "bg-sageSoft text-emeraldDark"
-      : growthDiff < 0
-        ? "bg-amber-100 text-amber-900"
-        : "bg-slate-100 text-slate-600";
+  const lowestPt = coords.reduce(
+    (min, p) => (p.ipk < min.ipk ? p : min),
+    coords[0],
+  );
+  const recoveryDiff = Number((lastPt.ipk - lowestPt.ipk).toFixed(2));
+  const overallDiff = Number((lastPt.ipk - firstPt.ipk).toFixed(2));
+  const recoverySign = recoveryDiff >= 0 ? "+" : "";
+  const overallSign = overallDiff >= 0 ? "+" : "";
 
   const yTicks = [4.0, 3.5, 3.0, 2.5, 2.0]
     .map((tick) => {
@@ -845,10 +898,12 @@ function renderIpkGrowthChart(sems = [], ov = null) {
   const dotsAndLabels = coords
     .map((p) => {
       const isActive = Number(p.sem) === Number(appState.activeSemester);
+      const isLowest = Number(p.sem) === Number(lowestPt.sem);
       const labelStr = appState.hideGpa ? "•••" : p.ipk.toFixed(2);
+      const dotFill = isActive ? "#134E2E" : isLowest ? "#D97706" : "#2E7D52";
       return `
         <g class="cursor-pointer" onclick="selectActiveSemester(${p.sem})">
-          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isActive ? 6 : 4}" fill="${isActive ? "#134E2E" : "#2E7D52"}" stroke="#FFFFFF" stroke-width="2" />
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isActive ? 6 : 4}" fill="${dotFill}" stroke="#FFFFFF" stroke-width="2" />
           <text x="${p.x.toFixed(1)}" y="${Math.max(11, p.y - 8).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#1E293B"}">${labelStr}</text>
           <text x="${p.x.toFixed(1)}" y="${height - 7}" text-anchor="middle" font-size="9" font-weight="800" fill="${isActive ? "#134E2E" : "#64748B"}">S${p.sem}</text>
         </g>
@@ -856,17 +911,27 @@ function renderIpkGrowthChart(sems = [], ov = null) {
     })
     .join("");
 
+  const comebackNoteHtml = appState.hideGpa
+    ? "Grafik menampilkan lintasan IPK kumulatif per semester beserta titik pemulihan dari posisi terendah."
+    : recoveryDiff > 0
+      ? `Kamu sempat turun ke titik terendah di <b>S${lowestPt.sem} (${lowestPt.ipk.toFixed(2)})</b>, lalu bangkit ke <b>${lastPt.ipk.toFixed(2)}</b> di <b>S${lastPt.sem}</b>. Ini bukan turun, ini <b>comeback</b>.`
+      : `IPK kumulatif saat ini berada di <b>${lastPt.ipk.toFixed(2)}</b> pada <b>S${lastPt.sem}</b> (titik terendah tercatat di <b>S${lowestPt.sem}: ${lowestPt.ipk.toFixed(2)}</b>).`;
+
   return `
     <div class="space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="text-xs font-extrabold text-slate-800">Pertumbuhan IPK Kumulatif</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${growthBadgeClass}">
-            ${appState.hideGpa ? "•••" : `${growthSign}${growthDiff.toFixed(2)} (S${firstPt.sem} → S${lastPt.sem})`}
-          </span>
-        </div>
+        <span class="text-xs font-extrabold text-slate-800">Pertumbuhan IPK Kumulatif</span>
         <span class="px-2 py-0.5 rounded-md bg-sageSoft text-[10px] font-extrabold text-emeraldDark tabular-nums">
           IPK S${lastPt.sem}: ${appState.hideGpa ? "•••" : lastPt.ipk.toFixed(2)}
+        </span>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sageSoft text-emeraldDark tabular-nums">
+          Bangkit ${appState.hideGpa ? "•••" : `${recoverySign}${recoveryDiff.toFixed(2)}`} dari titik terendah S${lowestPt.sem} (${appState.hideGpa ? "•••" : lowestPt.ipk.toFixed(2)})
+        </span>
+        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 tabular-nums">
+          Total S${firstPt.sem}→S${lastPt.sem}: ${appState.hideGpa ? "•••" : `${overallSign}${overallDiff.toFixed(2)}`}
         </span>
       </div>
 
@@ -885,6 +950,10 @@ function renderIpkGrowthChart(sems = [], ov = null) {
           ${dotsAndLabels}
         </svg>
       </div>
+
+      <p class="text-[11px] text-slate-600 leading-relaxed">
+        ${comebackNoteHtml}
+      </p>
     </div>
   `;
 }
@@ -974,19 +1043,48 @@ function renderHomeView() {
 
   const distList = document.getElementById("gradeDistributionList");
   if (distList) {
+    const mode = getGradeDonutMode();
     const counts = {};
     GRADE_ORDER.forEach((g) => (counts[g] = 0));
     let totalCourses = 0;
-    (appState.courses || []).forEach((c) => {
-      const g = String(c.grade || "").toUpperCase();
-      if (g in counts) {
-        counts[g] += 1;
-        totalCourses += 1;
-      }
-    });
+    let fixedECount = 0;
+    const allCourses = appState.courses || [];
+
+    if (mode === "raw") {
+      allCourses.forEach((c) => {
+        const g = String(c.grade || "").toUpperCase();
+        if (g in counts) {
+          counts[g] += 1;
+          totalCourses += 1;
+        }
+      });
+    } else {
+      allCourses.forEach((c) => {
+        const g = String(c.grade || "").toUpperCase();
+        const replacement = resolveReplacementForCourse(c, allCourses);
+        if (replacement) {
+          const newG = String(replacement.grade || "").toUpperCase();
+          if (g === "E") fixedECount += 1;
+          if (newG in counts) {
+            counts[newG] += 1;
+            totalCourses += 1;
+          }
+          return;
+        }
+        if (g in counts) {
+          counts[g] += 1;
+          totalCourses += 1;
+        }
+      });
+    }
+
     distList.innerHTML = `
       <div class="space-y-4">
-        ${renderGradeDonutChart(counts, totalCourses)}
+        ${renderGradeDonutChart(counts, totalCourses, {
+          mode,
+          fixedECount,
+          activeECount: Number(counts["E"] || 0),
+        })}
         <div class="pt-3 border-t border-slate-100">
           ${renderIpkGrowthChart(sems, ov)}
         </div>
@@ -1525,6 +1623,7 @@ function bindGlobalActions() {
   window.switchPage = switchPage;
   window.selectActiveSemester = selectActiveSemester;
   window.toggleHideGpa = toggleHideGpa;
+  window.setGradeDonutMode = setGradeDonutMode;
   window.openKhsModal = openKhsModal;
   window.openEditCourseModal = openEditCourseModal;
   window.closeKhsModal = closeKhsModal;
